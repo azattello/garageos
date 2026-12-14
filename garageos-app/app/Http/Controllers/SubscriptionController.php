@@ -15,7 +15,7 @@ use Inertia\Response;
 
 class SubscriptionController extends Controller
 {
-    public function show(Request $request): Response|RedirectResponse
+    public function show(Request $request, PlanCatalog $plans): Response|RedirectResponse
     {
         $user = $request->user();
         if ($user->isPlatformAdmin()) {
@@ -25,17 +25,29 @@ class SubscriptionController extends Controller
         $organization = $user->organization;
         Gate::forUser($user)->authorize('viewSubscription', $organization);
 
-        return Inertia::render('Subscription/Unavailable', [
+        $subscription = $organization->subscription;
+
+        return Inertia::render('Subscription/Show', [
+            'subscription' => $subscription?->only(['plan', 'status', 'max_users', 'ends_at', 'trial_ends_at']),
+            'plans' => array_values($plans->all()),
+            'employeeSeats' => $organization->users()->whereNotIn('role', ['client', 'platform_admin'])->count(),
+            'pendingRequest' => SubscriptionChangeRequest::where('organization_id', $organization->id)
+                ->where('status', 'pending')
+                ->latest()
+                ->first()
+                ?->only(['requested_plan']),
+            'organizationName' => $organization->name,
+            'organizationStatus' => $organization->status,
+            'isDemo' => $organization->isDemo(),
+            'canManageSubscription' => $user->role === 'owner' && ! $organization->isDemo(),
             'blockedMessage' => session('organization_blocked'),
             'featureUnavailable' => session('feature_unavailable'),
             'subscriptionExpired' => session('subscription_expired'),
             'paymentRequired' => session('subscription_payment_required')
-                ?? ($organization->subscription?->status === 'pending_payment'
+                ?? ($subscription?->status === 'pending_payment'
                     ? 'Тариф назначен. Доступ откроется после подтверждения оплаты администратором.'
                     : null),
-            'supportContact' => SaasSetting::query()
-                ->whereIn('key', ['support_email', 'support_phone', 'support_url'])
-                ->pluck('value', 'key'),
+            'supportContact' => SaasSetting::contacts(),
         ]);
     }
 
@@ -47,6 +59,6 @@ class SubscriptionController extends Controller
         $data = $request->validate(['plan' => ['required', 'string', Rule::in(array_keys(app(PlanCatalog::class)->all()))]]);
         $requestPlanChange->handle($user, $data['plan']);
 
-        return to_route('subscription')->with('success', 'Заявка на изменение тарифа отправлена. Доступ обновится после подтверждения оплаты администратором.');
+        return to_route('subscription')->with('success', 'Заявка отправлена. Тариф включится после подтверждения оплаты.');
     }
 }

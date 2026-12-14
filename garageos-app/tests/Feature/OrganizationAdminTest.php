@@ -86,7 +86,7 @@ class OrganizationAdminTest extends TestCase
         $this->actingAs($owner)->get('/subscription')
             ->assertOk()
             ->assertInertia(fn ($page) => $page
-                ->component('Subscription/Unavailable')
+                ->component('Subscription/Show')
                 ->where('paymentRequired', 'Тариф назначен. Доступ откроется после регистрации и подтверждения оплаты администратором.'));
 
         $staff = User::factory()->create(['organization_id' => $organization->id, 'role' => 'mechanic']);

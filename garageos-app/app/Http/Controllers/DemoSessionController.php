@@ -24,6 +24,23 @@ class DemoSessionController extends Controller
         return to_route('dashboard')->with('success', 'Демо-доступ открыт на 1 час. Используются только демонстрационные данные.');
     }
 
+    /** Leaves the demo workspace and opens the registration form, which only guests can see. */
+    public function register(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        if ($user && ! $user->organization?->isDemo()) {
+            return to_route('dashboard');
+        }
+
+        if ($user) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+        }
+
+        return to_route('register');
+    }
+
     public function expired(): Response
     {
         return Inertia::render('Demo/Expired');

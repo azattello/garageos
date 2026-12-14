@@ -174,6 +174,24 @@ class BillingLifecycleTest extends TestCase
         $this->assertTrue($subscription->ends_at->isFuture());
     }
 
+    public function test_trial_owner_can_buy_the_plan_the_trial_runs_on(): void
+    {
+        [$organization, $owner] = $this->createOwnerOrganization('trialing', 'business', now()->addDays(10));
+        $admin = User::factory()->create(['organization_id' => null, 'role' => 'platform_admin']);
+
+        $this->actingAs($owner)->post('/subscription/plan-change', ['plan' => 'business'])->assertSessionHasNoErrors();
+        $this->actingAs($owner)->get('/subscription')->assertInertia(fn ($page) => $page
+            ->component('Subscription/Show')
+            ->where('pendingRequest.requested_plan', 'business'));
+        $this->actingAs($admin)->post('/admin/subscription-requests/'.SubscriptionChangeRequest::firstOrFail()->id, [
+            'decision' => 'approve',
+            'payment_reference' => 'TRIAL-TO-PAID-001',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame('active', $organization->subscription()->firstOrFail()->status);
+        $this->actingAs($owner->fresh())->post('/subscription/plan-change', ['plan' => 'business'])->assertSessionHasErrors('plan');
+    }
+
     public function test_platform_admin_trial_extension_clears_old_paid_period(): void
     {
         [$organization] = $this->createOwnerOrganization('expired', 'business', null);

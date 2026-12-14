@@ -25,11 +25,16 @@ class AdminSettingsTest extends TestCase
         $this->actingAs($admin)->put('/admin/settings/general', [
             'support_email' => 'support@GarageOS.example',
             'support_phone' => '+77001234567',
+            'support_whatsapp' => '+7 700 123 45 67',
             'support_url' => 'https://GarageOS.example/help',
         ])->assertRedirect();
 
         $this->assertDatabaseHas('saas_settings', ['key' => 'support_email', 'value' => 'support@GarageOS.example', 'updated_by' => $admin->id]);
         $this->assertDatabaseHas('activity_logs', ['user_id' => $admin->id, 'action' => 'platform.settings.updated']);
+        $this->get('/')->assertInertia(fn ($page) => $page->where('contact.support_whatsapp', '+7 700 123 45 67'));
+
+        $this->actingAs($admin)->put('/admin/settings/general', ['support_whatsapp' => '12345'])
+            ->assertSessionHasErrors('support_whatsapp');
 
         $this->actingAs($admin)->put('/admin/settings/general', [
             'support_email' => 'invalid', 'support_phone' => '', 'support_url' => '',

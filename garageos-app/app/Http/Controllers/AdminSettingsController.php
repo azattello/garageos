@@ -12,18 +12,10 @@ use Inertia\Response;
 
 class AdminSettingsController extends Controller
 {
-	private const GENERAL_KEYS = ['support_email', 'support_phone', 'support_url'];
-
 	public function index(): Response
 	{
-		$settings = SaasSetting::query()->whereIn('key', self::GENERAL_KEYS)->pluck('value', 'key');
-
 		return Inertia::render('Admin/Settings/Index', [
-			'settings' => [
-				'support_email' => $settings->get('support_email', ''),
-				'support_phone' => $settings->get('support_phone', ''),
-				'support_url' => $settings->get('support_url', ''),
-			],
+			'settings' => array_map(fn (?string $value): string => $value ?? '', SaasSetting::contacts()),
 			'system' => [
 				'application' => 'GarageOS',
 				'environment' => app()->environment(),
@@ -42,12 +34,15 @@ class AdminSettingsController extends Controller
 		$data = $request->validate([
 			'support_email' => ['nullable', 'email', 'max:255'],
 			'support_phone' => ['nullable', 'string', 'max:50'],
-			'support_url' => ['nullable', 'url', 'max:255'],
+			'support_whatsapp' => ['nullable', 'string', 'max:50', 'regex:/^(?:\D*\d){10,15}\D*$/'],
+			'support_url' => ['nullable', 'url:http,https', 'max:255'],
+		], [
+			'support_whatsapp.regex' => 'Укажите номер WhatsApp полностью, например +7 700 123 45 67.',
 		]);
 
 		DB::transaction(function () use ($request, $data): void {
-			$before = SaasSetting::query()->whereIn('key', self::GENERAL_KEYS)->pluck('value', 'key')->all();
-			foreach (self::GENERAL_KEYS as $key) {
+			$before = SaasSetting::query()->whereIn('key', SaasSetting::CONTACT_KEYS)->pluck('value', 'key')->all();
+			foreach (SaasSetting::CONTACT_KEYS as $key) {
 				SaasSetting::updateOrCreate(['key' => $key], ['value' => $data[$key] ?? null, 'updated_by' => $request->user()->id]);
 			}
 			ActivityLog::create([
@@ -61,6 +56,6 @@ class AdminSettingsController extends Controller
 			]);
 		});
 
-		return back()->with('success', 'Контакты поддержки GarageOS обновлены.');
+		return back()->with('success', 'Контакты GarageOS обновлены.');
 	}
 }

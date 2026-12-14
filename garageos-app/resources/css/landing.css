@@ -1107,3 +1107,7 @@
     .landing-flow li { font-size: 8px; }
     .landing-plan-price { font-size: 38px; }
 }
+.landing-contacts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 26px; }
+.landing-contacts > p { flex-basis: 100%; margin: 0; color: #bac3b4; font: 400 13px/1.5 Inter, sans-serif; }
+.landing-contacts > a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid #56634f; border-radius: 8px; color: #f2f4ed; font: 600 13px/1.4 Inter, sans-serif; }
+.landing-contacts > a:hover { border-color: #b8ff3d; }

@@ -30,10 +30,10 @@ class RegistrationTest extends TestCase
             'slug' => 'avtomaster',
         ]);
         $this->assertDatabaseHas('subscriptions', [
-            'plan' => 'start',
+            'plan' => 'business',
             'status' => 'trialing',
             'max_users' => 0,
-            'price_amount' => 14990,
+            'price_amount' => 19900,
             'price_currency' => 'KZT',
         ]);
         $this->assertDatabaseHas('branches', [
@@ -43,5 +43,9 @@ class RegistrationTest extends TestCase
         ]);
         $this->assertSame(1, Organization::count());
         $this->assertSame(1, Subscription::count());
+
+        foreach (['/inventory', '/finance', '/analytics', '/branches'] as $path) {
+            $this->get($path)->assertOk();
+        }
     }
 }

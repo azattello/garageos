@@ -105,6 +105,26 @@ class DemoTest extends TestCase
         $this->assertSame(0, PublicOrderToken::query()->where('organization_id', $user->organization_id)->count());
     }
 
+    public function test_demo_visitor_can_leave_the_demo_to_register(): void
+    {
+        $this->post(route('demo.start'));
+        $this->get('/')->assertInertia(fn ($page) => $page->where('isDemo', true));
+        $this->get('/subscription')->assertInertia(fn ($page) => $page->where('isDemo', true)->where('canManageSubscription', false));
+
+        $this->post(route('demo.register'))->assertRedirect(route('register'));
+        $this->assertGuest();
+        $this->get(route('register'))->assertOk();
+    }
+
+    public function test_demo_register_does_not_log_out_a_real_user(): void
+    {
+        $organization = Organization::create(['name' => 'Real', 'slug' => 'real-garage']);
+        $owner = User::factory()->create(['organization_id' => $organization->id, 'role' => 'owner']);
+
+        $this->actingAs($owner)->post(route('demo.register'))->assertRedirect(route('dashboard'));
+        $this->assertAuthenticatedAs($owner);
+    }
+
     public function test_expired_demo_workspaces_and_their_accounts_are_purged(): void
     {
         Storage::fake('local');

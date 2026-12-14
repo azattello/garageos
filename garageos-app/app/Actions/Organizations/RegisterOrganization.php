@@ -36,12 +36,14 @@ class RegisterOrganization
                 'status' => 'active',
             ]);
 
+            // The trial promises full access, so it runs on Business; the owner picks a paid plan later.
+            $trialPlan = app(PlanCatalog::class)->get('business');
             $organization->subscription()->create([
-                'plan' => 'start',
+                'plan' => $trialPlan['key'],
                 'status' => 'trialing',
-                'max_users' => app(PlanCatalog::class)->get('start')['max_users'] ?? 0,
-                'price_amount' => app(PlanCatalog::class)->get('start')['price'],
-                'price_currency' => app(PlanCatalog::class)->get('start')['currency'],
+                'max_users' => $trialPlan['max_users'] ?? 0,
+                'price_amount' => $trialPlan['price'],
+                'price_currency' => $trialPlan['currency'],
                 'trial_ends_at' => now()->addDays(14),
                 'starts_at' => now(),
             ]);

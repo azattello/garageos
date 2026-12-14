@@ -8,6 +8,7 @@ import {
     CheckCircle2,
     Clock3,
     ClipboardList,
+    CreditCard,
     LayoutDashboard,
     LogOut,
     Menu,
@@ -59,6 +60,7 @@ const sections: { label: string; items: NavigationItem[] }[] = [
         label: 'Система',
         items: [
             { label: 'Филиалы', icon: MapPin, href: '/branches' },
+            { label: 'Тариф и оплата', icon: CreditCard, href: '/subscription' },
             { label: 'Настройки', icon: Settings, href: '/settings' },
         ],
     },
@@ -154,7 +156,7 @@ export default function AppLayout({ children }: PropsWithChildren) {
               ...section,
               items: section.items.filter(
                   ({ label }) =>
-                      (label !== 'Настройки' || isOwner)
+                      (!['Настройки', 'Тариф и оплата'].includes(label) || isOwner)
                       && (label !== 'Филиалы' || ['owner', 'manager'].includes(user?.role ?? '')),
               ),
           }));
@@ -393,9 +395,7 @@ export default function AppLayout({ children }: PropsWithChildren) {
                 <div className="mx-auto max-w-[1600px] p-4 pb-24 sm:p-6 sm:pb-8">
                     {demoRemainingMinutes !== null && (
                         <div
-                            aria-live="polite"
                             className="mb-4 flex flex-col gap-1 border border-[rgba(245,196,81,0.35)] bg-[rgba(245,196,81,0.08)] px-3 py-2.5 text-xs text-[var(--garage-warning)] sm:flex-row sm:items-center sm:gap-2"
-                            role="status"
                         >
                             <span className="inline-flex items-center gap-2 font-semibold">
                                 <Clock3 aria-hidden="true" size={15} />
@@ -406,6 +406,14 @@ export default function AppLayout({ children }: PropsWithChildren) {
                             <span className="leading-5 text-[var(--garage-text-secondary)]">
                                 Данные временной рабочей области будут удалены после завершения демо.
                             </span>
+                            <Link
+                                as="button"
+                                className="mt-2 inline-flex min-h-11 items-center justify-center rounded-md bg-[var(--garage-accent)] px-4 font-semibold text-[var(--garage-background)] sm:ml-auto sm:mt-0 sm:min-h-9"
+                                href="/demo/register"
+                                method="post"
+                            >
+                                Создать свой аккаунт
+                            </Link>
                         </div>
                     )}
                     {props.flash?.success && (

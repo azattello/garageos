@@ -26,9 +26,10 @@ class TrialGuardTest extends TestCase
         $this->actingAs($user)->get('/subscription')
             ->assertOk()
             ->assertInertia(fn ($page) => $page
-                ->component('Subscription/Unavailable')
+                ->component('Subscription/Show')
                 ->where('subscriptionExpired', 'Пробный период или подписка завершены.')
-                ->missing('plans'));
+                ->where('canManageSubscription', true)
+                ->has('plans', 2));
     }
 
     public function test_blocked_organization_cannot_access_workspace_but_owner_can_see_block_reason(): void
@@ -45,7 +46,8 @@ class TrialGuardTest extends TestCase
         $this->get('/subscription')
             ->assertOk()
             ->assertInertia(fn ($page) => $page
-                ->component('Subscription/Unavailable')
+                ->component('Subscription/Show')
+                ->where('organizationStatus', 'blocked')
                 ->where('blockedMessage', 'Организация заблокирована администратором платформы.'));
     }
 
@@ -70,8 +72,8 @@ class TrialGuardTest extends TestCase
         $this->actingAs($manager)->get('/subscription')
             ->assertOk()
             ->assertInertia(fn ($page) => $page
-                ->component('Subscription/Unavailable')
-                ->missing('plans'));
+                ->component('Subscription/Show')
+                ->where('canManageSubscription', false));
         $this->actingAs($manager)->post('/subscription/plan-change', ['plan' => 'business'])->assertForbidden();
     }
 }

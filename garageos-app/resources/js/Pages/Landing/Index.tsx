@@ -20,6 +20,7 @@ import {
 import { useState } from 'react';
 import '../../../css/landing.css';
 import BrandLogo from '../../components/BrandLogo';
+import { contactLinks, type SupportContact } from '../../lib/contacts';
 import { DeviceComparison, FloatingDashboardCard, MacBrowserMockup, ProductShowcase } from './components/ProductMockups';
 
 type Plan = {
@@ -32,7 +33,7 @@ type Plan = {
     features: string[];
 };
 
-type Props = { plans: Plan[]; canonical: string; workspaceUrl: string | null };
+type Props = { plans: Plan[]; canonical: string; workspaceUrl: string | null; isDemo: boolean; contact: SupportContact };
 
 const featureNames: Record<string, string> = {
     clients: 'Клиентская база',
@@ -138,7 +139,7 @@ const questions = [
     },
     {
         question: 'Как подключается платный тариф?',
-        answer: 'В текущем приложении владелец отправляет заявку на изменение тарифа. Доступ обновляется после подтверждения оплаты администратором.',
+        answer: 'После регистрации 14 дней открыты все возможности Business, карта не нужна. Затем владелец выбирает тариф в кабинете, оплачивает переводом, и доступ включается после подтверждения оплаты.',
     },
 ];
 
@@ -152,14 +153,17 @@ function getPlanHighlights(plan: Plan): string[] {
         .slice(0, 7);
 }
 
-export default function Landing({ plans, canonical, workspaceUrl }: Props) {
+export default function Landing({ plans, canonical, workspaceUrl, isDemo, contact }: Props) {
     const [menuOpen, setMenuOpen] = useState(false);
     const [theme, setTheme] = useState<'light' | 'dark'>('light');
     const reduceMotion = useReducedMotion();
     const entryHref = workspaceUrl ?? '/demo/start';
     const entryMethod = workspaceUrl ? 'get' : 'post';
     const entryLabel = workspaceUrl ? 'Открыть систему' : 'Открыть демо на 1 час';
-    const registerHref = workspaceUrl ?? '/register';
+    // A demo visitor is signed in, so registration has to leave the demo first.
+    const canRegister = !workspaceUrl || isDemo;
+    const registerHref = isDemo ? '/demo/register' : (workspaceUrl ?? '/register');
+    const contacts = contactLinks(contact, 'Здравствуйте! Хочу узнать про GarageOS для автосервиса.');
     const heroMotion = reduceMotion
         ? {}
         : {
@@ -455,21 +459,21 @@ export default function Landing({ plans, canonical, workspaceUrl }: Props) {
                                                 <li key={feature}><Check size={15} /><span>{featureNames[feature]}</span></li>
                                             ))}
                                         </ul>
-                                        <Link className="landing-button landing-button-plan" href={registerHref}>
-                                            {workspaceUrl ? 'Открыть систему' : 'Создать аккаунт'}
+                                        <Link className="landing-button landing-button-plan" href={registerHref} method={isDemo ? 'post' : 'get'}>
+                                            {canRegister ? 'Попробовать 14 дней бесплатно' : 'Открыть систему'}
                                             <ArrowRight size={16} />
                                         </Link>
                                         <p className="landing-plan-note">
                                             {isBusiness
-                                                ? 'Новый аккаунт создаётся на Start. Запрос на Business отправляется из кабинета.'
-                                                : 'Филиалы доступны в тарифе Business.'}
+                                                ? 'Пробный период открывает все возможности Business.'
+                                                : 'Пробный период идёт на Business, затем можно выбрать Start.'}
                                         </p>
                                     </article>
                                 );
                             })}
                         </div>
                         <p className="landing-pricing-footnote">
-                            Учёт оплат в GarageOS не является онлайн-эквайрингом. Подключение тарифа подтверждается администратором.
+                            Карта для пробного периода не нужна. Тариф оплачивается переводом и включается после подтверждения оплаты.
                         </p>
                     </div>
                 </section>
@@ -502,6 +506,14 @@ export default function Landing({ plans, canonical, workspaceUrl }: Props) {
                             <p className="landing-section-index">GARAGEOS · ДЕМО НА 1 ЧАС</p>
                             <h2 id="landing-final-heading">Проверьте путь заказа <span>на реальных экранах.</span></h2>
                             <p>Откройте отдельную демо-организацию и пройдите сценарий на синтетических данных.</p>
+                            {contacts.length > 0 && (
+                                <div className="landing-contacts" id="contacts">
+                                    <p>Есть вопрос? Свяжитесь с нами:</p>
+                                    {contacts.map(({ key, label, href, external }) => (
+                                        <a href={href} key={key} {...(external ? { rel: 'noreferrer', target: '_blank' } : {})}>{label}</a>
+                                    ))}
+                                </div>
+                            )}
                         </div>
                         <Link className="landing-button landing-button-primary" href={entryHref} method={entryMethod}>
                             {workspaceUrl ? 'Открыть систему' : 'Открыть демо на 1 час'}
@@ -522,6 +534,7 @@ export default function Landing({ plans, canonical, workspaceUrl }: Props) {
                         <a href="#mobile">Мобильная версия</a>
                         <a href="#pricing">Тарифы</a>
                         <a href="#faq">FAQ</a>
+                        {contacts.length > 0 && <a href="#contacts">Контакты</a>}
                         <Link href={entryHref} method={entryMethod}>{entryLabel}</Link>
                         <Link href={workspaceUrl ?? '/login'}>{workspaceUrl ? 'Рабочее пространство' : 'Войти'}</Link>
                     </div>

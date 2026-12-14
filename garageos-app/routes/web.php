@@ -44,6 +44,7 @@ Route::get('/order/{token}', [PublicOrderController::class, 'show'])->middleware
 Route::get('/order/{token}/photos/{photo}', [OrderPhotoController::class, 'public'])->middleware('throttle:60,1')->name('orders.public.photos.show');
 Route::get('/demo', DemoController::class)->name('demo');
 Route::post('/demo/start', [DemoSessionController::class, 'store'])->middleware('throttle:5,10,demo-start-')->name('demo.start');
+Route::post('/demo/register', [DemoSessionController::class, 'register'])->name('demo.register');
 Route::get('/demo/expired', [DemoSessionController::class, 'expired'])->name('demo.expired');
 Route::get('/landing-preview', fn () => Inertia::render('LandingPreview/Index'))->name('landing.preview');
 Route::get('/', HomeController::class)->name('home');

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\SaasSetting;
 use App\Services\Billing\PlanCatalog;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -20,6 +21,8 @@ class HomeController extends Controller
             'plans' => array_values($plans->all()),
             'canonical' => url('/'),
             'workspaceUrl' => $workspaceUrl,
+            'isDemo' => (bool) $user?->organization?->isDemo(),
+            'contact' => SaasSetting::contacts(),
         ]);
     }
 }

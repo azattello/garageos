@@ -25,7 +25,9 @@ class RequestPlanChange
             $subscription = $user->organization->subscription()->lockForUpdate()->firstOrFail();
             $isExpired = $subscription->status === 'expired'
                 || ($subscription->ends_at !== null && $subscription->ends_at->isPast());
-            if ($subscription->plan === $requestedPlan && ! $isExpired) {
+            // A trial already runs on a plan, so its owner must be able to buy that same plan.
+            $isTrial = $subscription->status === 'trialing';
+            if ($subscription->plan === $requestedPlan && ! $isExpired && ! $isTrial) {
                 throw ValidationException::withMessages(['plan' => 'Этот тариф уже подключён.']);
             }
             if (SubscriptionChangeRequest::where('organization_id', $user->organization_id)->where('status', 'pending')->lockForUpdate()->exists()) {
