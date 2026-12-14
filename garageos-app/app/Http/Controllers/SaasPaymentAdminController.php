@@ -55,13 +55,14 @@ class SaasPaymentAdminController extends Controller
 				'reference' => $payment->reference,
 				'description' => $payment->description,
 				'paid_at' => $payment->paid_at?->toIso8601String(),
+				'applied_at' => $payment->applied_at?->toIso8601String(),
 			]),
 			'filters' => $filters,
 			'organizations' => Organization::query()->orderBy('name')->get(['id', 'name']),
 			'subscriptions' => Subscription::query()->with('organization:id,name')->orderByDesc('created_at')->get(['id', 'organization_id', 'plan'])->map(fn (Subscription $subscription) => [
 				'id' => $subscription->id,
 				'organization_id' => $subscription->organization_id,
-				'label' => ($subscription->organization?->name ?? 'Организация').' · '.($plans->get($subscription->plan)['name'] ?? $subscription->plan),
+				'label' => ($subscription->organization?->name ?? 'Организация').' · '.($plans->get($subscription->plan)['name'] ?? $subscription->plan).' · '.number_format((int) ($subscription->price_amount ?? $plans->get($subscription->plan)['price'] ?? 0), 0, ',', ' ').' ₸/мес.',
 			]),
 			'methods' => ['bank_transfer' => 'Банковский перевод', 'cash' => 'Наличные', 'kaspi' => 'Kaspi', 'halyk' => 'Halyk', 'other' => 'Другое'],
 		]);
@@ -76,7 +77,7 @@ class SaasPaymentAdminController extends Controller
 			'amount' => ['required', 'integer', 'min:1', 'max:1000000000000'],
 			'method' => ['required', Rule::in(self::METHODS)],
 			'status' => ['required', Rule::in(['paid', 'pending', 'failed'])],
-			'reference' => ['nullable', 'string', 'max:255', 'unique:saas_payments,reference'],
+			'reference' => ['required', 'string', 'max:255', 'unique:saas_payments,reference'],
 			'paid_at' => ['nullable', 'date_format:Y-m-d'],
 			'description' => ['nullable', 'string', 'max:2000'],
 		]);
@@ -111,7 +112,7 @@ class SaasPaymentAdminController extends Controller
 	{
 		$data = $request->validate([
 			'status' => ['required', Rule::in(['paid', 'failed', 'refunded'])],
-			'reference' => ['nullable', 'string', 'max:255', Rule::unique('saas_payments', 'reference')->ignore($payment->id)],
+			'reference' => [Rule::requiredIf(fn () => $request->input('status') === 'paid' && ! $payment->reference), 'nullable', 'string', 'max:255', Rule::unique('saas_payments', 'reference')->ignore($payment->id)],
 		]);
 
 		DB::transaction(function () use ($request, $payment, $data): void {
@@ -134,8 +135,24 @@ class SaasPaymentAdminController extends Controller
 			if ($data['status'] === 'paid') {
 				$this->recordRevenue($lockedPayment, $request->user()->id);
 			}
+			$accessSuspended = false;
+			if ($data['status'] === 'refunded' && $lockedPayment->applied_at && $lockedPayment->subscription_id) {
+				$latestAppliedPayment = SaasPayment::query()
+					->where('subscription_id', $lockedPayment->subscription_id)
+					->whereNotNull('applied_at')
+					->orderByDesc('applied_at')->orderByDesc('id')
+					->first();
+				if ($latestAppliedPayment?->id === $lockedPayment->id) {
+					$subscription = Subscription::query()->lockForUpdate()->find($lockedPayment->subscription_id);
+					if ($subscription?->status === 'active') {
+						$subscription->update(['status' => 'suspended']);
+						$accessSuspended = true;
+					}
+				}
+			}
 			$this->recordActivity($request, $data['status'] === 'refunded' ? 'saas.payment.refunded' : 'saas.payment.status_changed', $lockedPayment, [
 				'from' => $from, 'to' => $data['status'], 'amount' => (int) $lockedPayment->amount,
+				'subscription_access_suspended' => $accessSuspended,
 			]);
 		});
 

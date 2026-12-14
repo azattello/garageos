@@ -2,6 +2,7 @@ import { Head, Link } from '@inertiajs/react';
 import { ArrowDown, ArrowRight, ArrowUpRight, Banknote, CalendarDays, CarFront, Check, ChevronLeft, ChevronRight, ClipboardList, Menu, Package, Search, Users, Wrench, X } from 'lucide-react';
 import { useState } from 'react';
 import '../../../css/landing-preview.css';
+import BrandLogo from '../../components/BrandLogo';
 
 type Module = 'overview' | 'orders' | 'clients' | 'appointments' | 'inventory' | 'finance';
 
@@ -153,7 +154,7 @@ export default function LandingPreview() {
     const [menuOpen, setMenuOpen] = useState(false);
     return <div className="preview-landing" id="top">
         <Head title="GarageOS — порядок в работе автосервиса"><meta name="description" content="Интерактивный обзор GarageOS: заказ-наряды, клиенты, расписание, склад и финансы автосервиса." /></Head>
-        <header className="lp-header"><nav className="lp-nav"><a className="lp-brand" href="#top"><img src="/logo.jpg" alt="" /><span>GarageOS</span></a><div className={`lp-nav-links ${menuOpen ? 'is-open' : ''}`}><a href="#features" onClick={() => setMenuOpen(false)}>Возможности</a><a href="#pricing" onClick={() => setMenuOpen(false)}>Тарифы</a><a href="/demo">Демо</a><Link href="/login">Войти</Link><Link className="lp-nav-cta" href="/register">Начать работу <ArrowUpRight size={15} /></Link></div><button aria-label={menuOpen ? 'Закрыть меню' : 'Открыть меню'} className="lp-menu" onClick={() => setMenuOpen(!menuOpen)} type="button">{menuOpen ? <X size={19} /> : <Menu size={19} />}</button></nav></header>
+        <header className="lp-header"><nav className="lp-nav"><a className="lp-brand" href="#top" aria-label="GarageOS — на главную"><BrandLogo className="h-[50px] w-[89px]" theme="light" /></a><div className={`lp-nav-links ${menuOpen ? 'is-open' : ''}`}><a href="#features" onClick={() => setMenuOpen(false)}>Возможности</a><a href="#pricing" onClick={() => setMenuOpen(false)}>Тарифы</a><Link href="/demo/start" method="post">Демо · 1 час</Link><Link href="/login">Войти</Link><Link className="lp-nav-cta" href="/register">Начать работу <ArrowUpRight size={15} /></Link></div><button aria-label={menuOpen ? 'Закрыть меню' : 'Открыть меню'} className="lp-menu" onClick={() => setMenuOpen(!menuOpen)} type="button">{menuOpen ? <X size={19} /> : <Menu size={19} />}</button></nav></header>
         <main>
             <section className="lp-hero"><div className="lp-container"><div className="lp-hero-copy"><p className="lp-eyebrow"><i /> ОПЕРАЦИОННАЯ СИСТЕМА АВТОСЕРВИСА</p><h1>Сервис работает.<br /><span>Вы видите как.</span></h1><div className="lp-hero-bottom"><p>Клиенты, записи, заказы, запчасти и деньги в одном рабочем пространстве. Без потерь между звонком и выдачей автомобиля.</p><div className="lp-hero-actions"><Link className="lp-button lp-button-primary" href="/register">Начать работу <ArrowRight size={16} /></Link><a className="lp-button lp-button-secondary" href="#orders">Смотреть продукт <ArrowDown size={15} /></a></div></div></div><div className="lp-product-label"><span>01 / ОБЗОР СЕРВИСА</span><span>ИНТЕРАКТИВНОЕ ПРЕВЬЮ · ДАННЫЕ ДЕМО</span></div><OverviewScreen /><div className="lp-hero-caption"><span>Рабочий интерфейс собран из компонентов GarageOS</span><span>Нажимайте на периоды и заказ-наряды</span></div></div></section>
 
@@ -165,6 +166,6 @@ export default function LandingPreview() {
 
             <section className="lp-final"><div className="lp-container"><p className="lp-eyebrow">GarageOS / СЛЕДУЮЩИЙ ШАГ</p><h2>Пусть порядок<br />работает на вас.</h2><div><p>Создайте рабочее пространство и настройте GarageOS под процессы своего сервиса.</p><Link className="lp-button lp-button-primary" href="/register">Создать аккаунт <ArrowRight size={16} /></Link></div></div></section>
         </main>
-        <footer className="lp-footer"><div className="lp-container"><a className="lp-brand" href="#top"><img src="/logo.jpg" alt="" /><span>GarageOS</span></a><p>Операционная система современного автосервиса</p><div><a href="#features">Возможности</a><a href="#pricing">Тарифы</a><a href="/demo">Демо</a><Link href="/login">Войти</Link></div><small>© {new Date().getFullYear()} GarageOS</small></div></footer>
+        <footer className="lp-footer"><div className="lp-container"><a className="lp-brand" href="#top" aria-label="GarageOS — на главную"><BrandLogo className="h-[38px] w-[68px]" theme="light" /></a><p>Операционная система современного автосервиса</p><div><a href="#features">Возможности</a><a href="#pricing">Тарифы</a><Link href="/demo/start" method="post">Демо · 1 час</Link><Link href="/login">Войти</Link></div><small>© {new Date().getFullYear()} GarageOS</small></div></footer>
     </div>;
 }

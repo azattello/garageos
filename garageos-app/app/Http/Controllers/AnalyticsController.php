@@ -32,31 +32,36 @@ class AnalyticsController extends Controller
 
         $days = $periodDays[$period];
         $organizationId = $user->organization_id;
+        $branchId = (int) request()->attributes->get('activeBranch')->id;
         $periodStart = Carbon::today()->subDays($days - 1)->startOfDay();
         $periodEnd = now();
         $previousStart = $periodStart->copy()->subDays($days);
         $previousEnd = $periodStart->copy()->subSecond();
 
-        $orders = Order::query()->where('organization_id', $organizationId);
+        $orders = Order::query()->where('organization_id', $organizationId)->where('branch_id', $branchId);
         $periodOrders = (clone $orders)->whereBetween('created_at', [$periodStart, $periodEnd]);
         $successfulPayments = Payment::query()
             ->where('organization_id', $organizationId)
+            ->whereHas('order', fn (Builder $query) => $query->where('branch_id', $branchId))
             ->where('status', 'successful')
             ->whereBetween('paid_at', [$periodStart, $periodEnd]);
 
         $revenue = (int) (clone $successfulPayments)->sum('amount');
         $previousRevenue = (int) Payment::query()
             ->where('organization_id', $organizationId)
+            ->whereHas('order', fn (Builder $query) => $query->where('branch_id', $branchId))
             ->where('status', 'successful')
             ->whereBetween('paid_at', [$previousStart, $previousEnd])
             ->sum('amount');
         $periodExpenses = Expense::query()
             ->where('organization_id', $organizationId)
+            ->where('branch_id', $branchId)
             ->whereDate('expense_date', '>=', $periodStart->toDateString())
             ->whereDate('expense_date', '<=', $periodEnd->toDateString());
         $expenses = (int) (clone $periodExpenses)->sum('amount');
         $previousExpenses = (int) Expense::query()
             ->where('organization_id', $organizationId)
+            ->where('branch_id', $branchId)
             ->whereDate('expense_date', '>=', $previousStart->toDateString())
             ->whereDate('expense_date', '<=', $previousEnd->toDateString())
             ->sum('amount');
@@ -64,7 +69,7 @@ class AnalyticsController extends Controller
         $previousOrderCount = (clone $orders)->whereBetween('created_at', [$previousStart, $previousEnd])->count();
         $orderValue = (int) (clone $periodOrders)->sum('total');
 
-        $trend = $this->dailyTrend($organizationId, $periodStart, $days);
+        $trend = $this->dailyTrend($organizationId, $branchId, $periodStart, $days);
 
         $statusCounts = (clone $periodOrders)
             ->selectRaw('status_id, COUNT(*) as count')
@@ -85,6 +90,7 @@ class AnalyticsController extends Controller
         $topServices = DB::table('order_items')
             ->join('orders', 'orders.id', '=', 'order_items.order_id')
             ->where('orders.organization_id', $organizationId)
+            ->where('orders.branch_id', $branchId)
             ->where('order_items.type', 'service')
             ->whereBetween('orders.created_at', [$periodStart, $periodEnd])
             ->select('order_items.name_snapshot as name')
@@ -105,8 +111,8 @@ class AnalyticsController extends Controller
             ->where('role', 'mechanic')
             ->where('status', 'active')
             ->withCount([
-                'assignedOrders as active_orders_count' => fn (Builder $query) => $query->whereHas('status', fn (Builder $status) => $status->whereIn('slug', self::ACTIVE_ORDER_STATUSES)),
-                'assignedOrders as completed_orders_count' => fn (Builder $query) => $query->whereHas('status', fn (Builder $status) => $status->whereIn('slug', ['ready', 'delivered', 'closed']))->where('completed_at', '>=', $periodStart),
+                'assignedOrders as active_orders_count' => fn (Builder $query) => $query->where('branch_id', $branchId)->whereHas('status', fn (Builder $status) => $status->whereIn('slug', self::ACTIVE_ORDER_STATUSES)),
+                'assignedOrders as completed_orders_count' => fn (Builder $query) => $query->where('branch_id', $branchId)->whereHas('status', fn (Builder $status) => $status->whereIn('slug', ['ready', 'delivered', 'closed']))->where('completed_at', '>=', $periodStart),
             ])
             ->orderByDesc('active_orders_count')
             ->orderBy('name')
@@ -153,9 +159,10 @@ class AnalyticsController extends Controller
         $user = $request->user();
         abort_unless($user?->organization_id && in_array($user->role, ['owner', 'manager'], true), 403);
         $period = (string) $request->query('period', '30d');
+        $branchId = (int) $request->attributes->get('activeBranch')->id;
         $days = ['7d' => 7, '30d' => 30, '90d' => 90][$period] ?? 30;
         $start = Carbon::today()->subDays($days - 1)->startOfDay();
-        $trend = $this->dailyTrend($user->organization_id, $start, $days);
+        $trend = $this->dailyTrend($user->organization_id, $branchId, $start, $days);
         $filename = 'GarageOS-analytics-'.$period.'-'.now()->toDateString().'.csv';
 
         return response()->streamDownload(function () use ($trend): void {
@@ -169,11 +176,12 @@ class AnalyticsController extends Controller
         }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
-    private function dailyTrend(int $organizationId, Carbon $periodStart, int $days): \Illuminate\Support\Collection
+    private function dailyTrend(int $organizationId, int $branchId, Carbon $periodStart, int $days): \Illuminate\Support\Collection
     {
         $periodEnd = $periodStart->copy()->addDays($days)->subSecond();
         $dailyRevenue = Payment::query()
             ->where('organization_id', $organizationId)
+            ->whereHas('order', fn (Builder $query) => $query->where('branch_id', $branchId))
             ->where('status', 'successful')
             ->whereBetween('paid_at', [$periodStart, $periodEnd])
             ->selectRaw('DATE(paid_at) as day, SUM(amount) as amount')
@@ -181,6 +189,7 @@ class AnalyticsController extends Controller
             ->pluck('amount', 'day');
         $dailyExpenses = Expense::query()
             ->where('organization_id', $organizationId)
+            ->where('branch_id', $branchId)
             ->whereDate('expense_date', '>=', $periodStart->toDateString())
             ->whereDate('expense_date', '<=', $periodEnd->toDateString())
             ->selectRaw('DATE(expense_date) as day, SUM(amount) as amount')
@@ -188,6 +197,7 @@ class AnalyticsController extends Controller
             ->pluck('amount', 'day');
         $dailyOrders = Order::query()
             ->where('organization_id', $organizationId)
+            ->where('branch_id', $branchId)
             ->whereBetween('created_at', [$periodStart, $periodEnd])
             ->selectRaw('DATE(created_at) as day, COUNT(*) as count, SUM(total) as order_value')
             ->groupByRaw('DATE(created_at)')

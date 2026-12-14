@@ -32,7 +32,7 @@ class InviteAcceptanceAndCalendarTest extends TestCase
             'name' => 'Иван Механик',
             'password' => 'Password123!',
             'password_confirmation' => 'Password123!',
-        ])->assertRedirect('/');
+        ])->assertRedirect('/dashboard');
 
         $this->assertDatabaseHas('users', [
             'organization_id' => $organization->id,

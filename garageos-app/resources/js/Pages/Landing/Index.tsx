@@ -1,64 +1,185 @@
 import { Head, Link } from '@inertiajs/react';
 import { motion, useReducedMotion } from 'motion/react';
-import { ArrowDown, ArrowRight, ArrowUpRight, Check, ChevronDown, Menu, X } from 'lucide-react';
+import {
+    ArrowRight,
+    ArrowUpRight,
+    BarChart3,
+    Boxes,
+    CalendarDays,
+    Car,
+    Check,
+    ChevronDown,
+    ClipboardList,
+    CreditCard,
+    Menu,
+    Moon,
+    Sun,
+    UsersRound,
+    X,
+} from 'lucide-react';
 import { useState } from 'react';
 import '../../../css/landing.css';
+import BrandLogo from '../../components/BrandLogo';
+import { DeviceComparison, FloatingDashboardCard, MacBrowserMockup, ProductShowcase } from './components/ProductMockups';
 
 type Plan = {
     key: string;
     name: string;
     price: number;
     currency: string;
-    max_users: number;
+    max_users: number | null;
+    max_branches: number | null;
     features: string[];
 };
 
-type Props = { plans: Plan[]; canonical: string };
+type Props = { plans: Plan[]; canonical: string; workspaceUrl: string | null };
 
 const featureNames: Record<string, string> = {
     clients: 'Клиентская база',
     cars: 'Карточки автомобилей',
-    appointments: 'Записи и расписание',
-    orders: 'Заказ-наряды и статусы',
-    services: 'Каталог услуг',
-    employees: 'Команда до {count} сотрудников',
-    vehicle_history: 'История обслуживания',
-    photos: 'Фотографии работ',
-    payments: 'Учёт оплат и задолженности',
+    appointments: 'Записи и календарь',
+    orders: 'Заказ-наряды',
+    kanban: 'Этапы и доска заказов',
+    services: 'Справочник услуг',
+    employees: 'Управление сотрудниками',
+    vehicle_history: 'История автомобиля',
+    photos: 'Фотографии заказов',
+    payments: 'Учёт оплат',
+    debt_control: 'Контроль задолженности',
     basic_analytics: 'Базовая аналитика',
+    notifications: 'Системные уведомления',
+    public_order: 'Ссылка на страницу заказа',
     inventory: 'Склад и запчасти',
     expenses: 'Учёт расходов',
     advanced_analytics: 'Расширенная аналитика',
     financial_reports: 'Финансовые отчёты',
     employee_workload: 'Загрузка сотрудников',
+    branches: 'Управление филиалами',
 };
 
-const benefits = [
-    { number: '01', title: 'Клиенты и автомобили', text: 'Связывайте карточку клиента с его автомобилями и сохраняйте историю обслуживания в одном месте.' },
-    { number: '02', title: 'Записи и заказ-наряды', text: 'Ведите расписание, фиксируйте состав работ и отслеживайте статус каждого заказа.' },
-    { number: '03', title: 'Показатели сервиса', text: 'Следите за выручкой, заказами и загрузкой команды в аналитике GarageOS.' },
+const capabilities = [
+    {
+        icon: Car,
+        title: 'Клиент и автомобиль',
+        description: 'Храните контакты, карточки автомобилей и связанную историю заказов в одном месте.',
+    },
+    {
+        icon: CalendarDays,
+        title: 'Записи без накладок',
+        description: 'Планируйте визиты по дням, неделям или месяцам и проверяйте занятость мастера.',
+    },
+    {
+        icon: ClipboardList,
+        title: 'Заказ по этапам',
+        description: 'Создайте заказ из записи, назначьте механика и следите за ходом работ.',
+    },
+    {
+        icon: CreditCard,
+        title: 'Оплаты и остаток',
+        description: 'Фиксируйте полученные оплаты и проверяйте баланс заказа без ручного пересчёта.',
+    },
+    {
+        icon: Boxes,
+        title: 'Склад и расходы',
+        description: 'В Business ведите остатки запчастей, движения по складу и расходы автосервиса.',
+    },
+    {
+        icon: BarChart3,
+        title: 'Операционные отчёты',
+        description: 'В Business смотрите заказы, оплаты, расходы, долги и загрузку сотрудников.',
+    },
 ];
 
+const planHighlights: Record<string, string[]> = {
+    start: ['clients', 'cars', 'appointments', 'orders', 'vehicle_history', 'payments', 'basic_analytics'],
+    business: ['inventory', 'expenses', 'advanced_analytics', 'financial_reports', 'employee_workload', 'branches'],
+};
+
 const questions = [
-    { question: 'Что такое GarageOS?', answer: 'GarageOS объединяет клиентскую базу, автомобили, записи, заказ-наряды, услуги и аналитику автосервиса в одном рабочем пространстве.' },
-    { question: 'Для какого автосервиса подходит система?', answer: 'Для автосервисов, которым важно вести клиентов и автомобили, планировать записи и контролировать выполнение заказов.' },
-    { question: 'Какие тарифы доступны?', answer: 'Доступны два тарифа: Start и Business. Состав возможностей и стоимость указаны ниже и берутся из действующего каталога GarageOS.' },
-    { question: 'Можно ли посмотреть систему до регистрации?', answer: 'Да. Откройте демонстрацию: это отдельная организация только для просмотра, она не изменяет рабочие данные.' },
+    {
+        question: 'Что такое GarageOS?',
+        answer: 'Веб-система для ведения клиентов, автомобилей, записей и заказ-нарядов автосервиса. Она связывает рабочие записи, этапы заказа, историю и учёт внесённых оплат.',
+    },
+    {
+        question: 'Для какого автосервиса подходит GarageOS?',
+        answer: 'Для сервиса, которому нужно связать клиента, автомобиль, запись и заказ. Start покрывает основной рабочий процесс; Business добавляет склад, расходы, расширенные отчёты и филиалы.',
+    },
+    {
+        question: 'Можно ли посмотреть систему до регистрации?',
+        answer: 'Да. Откройте часовое демо с отдельной демонстрационной организацией. В нём используются синтетические данные, а не рабочие данные клиентов.',
+    },
+    {
+        question: 'Есть ли лимит сотрудников?',
+        answer: 'В текущем каталоге лимит сотрудников не задан ни для Start, ни для Business. Доступ к действиям зависит от роли пользователя.',
+    },
+    {
+        question: 'Есть ли мобильное приложение?',
+        answer: 'GarageOS открывается в браузере телефона как адаптивная веб-версия. Отдельное приложение для iOS или Android не заявляется.',
+    },
+    {
+        question: 'Можно ли вести несколько филиалов?',
+        answer: 'Да, филиалы доступны в Business. Рабочие данные привязаны к выбранной точке; это не автоматический сводный отчёт по всем филиалам.',
+    },
+    {
+        question: 'GarageOS принимает оплату картой или через Kaspi?',
+        answer: 'В GarageOS можно вручную зафиксировать сумму и способ полученной оплаты. Интегрированный платёжный шлюз или эквайринг не подтверждён.',
+    },
+    {
+        question: 'Заменяет ли финансовый раздел бухгалтерию?',
+        answer: 'Нет. GarageOS показывает зарегистрированные платежи, расходы и операционные показатели. Это не бухгалтерская и не налоговая система.',
+    },
+    {
+        question: 'Есть ли интеграция с WhatsApp, 1С, re:Kassa или поставщиками?',
+        answer: 'Такие интеграции не подтверждены в текущей версии GarageOS. Если это обязательное условие, проверьте его до выбора тарифа.',
+    },
+    {
+        question: 'Можно ли импортировать базу из Excel?',
+        answer: 'Стандартный автоматический импорт не подтверждён. До перехода уточните, как будут перенесены нужные вам данные.',
+    },
+    {
+        question: 'Как подключается платный тариф?',
+        answer: 'В текущем приложении владелец отправляет заявку на изменение тарифа. Доступ обновляется после подтверждения оплаты администратором.',
+    },
 ];
 
 const formatPrice = (price: number) => new Intl.NumberFormat('ru-RU').format(price);
 
-export default function Landing({ plans, canonical }: Props) {
+function getPlanHighlights(plan: Plan): string[] {
+    const preferredFeatures = planHighlights[plan.key] ?? plan.features;
+
+    return preferredFeatures
+        .filter((feature) => plan.features.includes(feature) && featureNames[feature])
+        .slice(0, 7);
+}
+
+export default function Landing({ plans, canonical, workspaceUrl }: Props) {
     const [menuOpen, setMenuOpen] = useState(false);
+    const [theme, setTheme] = useState<'light' | 'dark'>('light');
     const reduceMotion = useReducedMotion();
-    const appear = reduceMotion ? {} : { initial: { opacity: 1, y: 12 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.45, ease: 'easeOut' as const } };
+    const entryHref = workspaceUrl ?? '/demo/start';
+    const entryMethod = workspaceUrl ? 'get' : 'post';
+    const entryLabel = workspaceUrl ? 'Открыть систему' : 'Открыть демо на 1 час';
+    const registerHref = workspaceUrl ?? '/register';
+    const heroMotion = reduceMotion
+        ? {}
+        : {
+              initial: { opacity: 0, y: 18 },
+              animate: { opacity: 1, y: 0 },
+              transition: { duration: 0.55, ease: 'easeOut' as const },
+          };
 
     return (
-        <div className="landing-shell">
-            <Head title="GarageOS — управление автосервисом">
-                <meta name="description" content="Клиенты, автомобили, записи, заказ-наряды и аналитика автосервиса в одной системе GarageOS. Посмотрите рабочую демонстрацию и выберите тариф." />
-                <meta property="og:title" content="GarageOS — операционная система автосервиса" />
-                <meta property="og:description" content="Управляйте клиентами, автомобилями, записями и заказ-нарядами в GarageOS." />
+        <div className="landing-shell" data-theme={theme}>
+            <Head title="GarageOS — CRM для автосервиса и программа для СТО">
+                <meta
+                    name="description"
+                    content="Свяжите клиентов, автомобили, записи и заказ-наряды в GarageOS. Склад, расходы и филиалы доступны в Business. Посмотрите часовое демо."
+                />
+                <meta property="og:title" content="GarageOS — рабочая система для автосервиса" />
+                <meta
+                    property="og:description"
+                    content="Клиент, автомобиль, запись, заказ и учёт оплат связаны в одном рабочем процессе."
+                />
                 <meta property="og:type" content="website" />
                 <meta property="og:url" content={canonical} />
                 <link rel="canonical" href={canonical} />
@@ -66,95 +187,347 @@ export default function Landing({ plans, canonical }: Props) {
 
             <header className="landing-header">
                 <nav className="landing-nav" aria-label="Основная навигация">
-                    <a className="landing-brand" href="#top" aria-label="GarageOS — на главную"><img src="/logo.jpg" alt="" /><span>GarageOS</span></a>
-                    <div className={`landing-nav-links${menuOpen ? ' is-open' : ''}`}>
+                    <a className="landing-brand" href="#top" aria-label="GarageOS — на главную">
+                        <BrandLogo className="h-[50px] w-[89px]" theme="landing" />
+                    </a>
+                    <div id="landing-navigation" className={`landing-nav-links${menuOpen ? ' is-open' : ''}`}>
                         <a href="#features" onClick={() => setMenuOpen(false)}>Возможности</a>
+                        <a href="#workflow" onClick={() => setMenuOpen(false)}>Как работает</a>
                         <a href="#pricing" onClick={() => setMenuOpen(false)}>Тарифы</a>
                         <a href="#faq" onClick={() => setMenuOpen(false)}>FAQ</a>
-                        <Link href="/login">Войти</Link>
-                        <Link className="landing-nav-cta" href="/register">Начать работу <ArrowUpRight size={15} /></Link>
+                        <Link href={workspaceUrl ?? '/login'} onClick={() => setMenuOpen(false)}>
+                            {workspaceUrl ? 'Рабочее пространство' : 'Войти'}
+                        </Link>
+                        <button
+                            className="landing-theme-toggle"
+                            type="button"
+                            onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
+                            aria-label={theme === 'light' ? 'Включить тёмную тему' : 'Включить светлую тему'}
+                        >
+                            {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
+                            <span>{theme === 'light' ? 'Тёмная тема' : 'Светлая тема'}</span>
+                        </button>
+                        <Link className="landing-nav-cta" href={entryHref} method={entryMethod}>
+                            {entryLabel}
+                            <ArrowUpRight size={15} />
+                        </Link>
                     </div>
-                    <button className="landing-menu-toggle" type="button" aria-label={menuOpen ? 'Закрыть меню' : 'Открыть меню'} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X size={20} /> : <Menu size={20} />}</button>
+                    <button
+                        className="landing-menu-toggle"
+                        type="button"
+                        aria-label={menuOpen ? 'Закрыть меню' : 'Открыть меню'}
+                        aria-expanded={menuOpen}
+                        aria-controls="landing-navigation"
+                        onClick={() => setMenuOpen(!menuOpen)}
+                    >
+                        {menuOpen ? <X size={20} /> : <Menu size={20} />}
+                    </button>
                 </nav>
             </header>
 
             <main id="top">
                 <section className="landing-hero">
-                    <div className="landing-hero-inner">
-                        <motion.div {...appear}>
-                            <p className="landing-eyebrow"><span /> Рабочая система для автосервиса</p>
-                            <h1>Операционная система <span>для современного автосервиса</span></h1>
-                            <div className="landing-hero-bottom">
-                                <p>Клиенты, автомобили, записи, заказ-наряды и аналитика — в одной системе.</p>
-                                <div className="landing-actions">
-                                    <Link className="landing-button landing-button-primary" href="/register">Начать работу <ArrowRight size={17} /></Link>
-                                    <a className="landing-button landing-button-secondary" href="#showcase">Посмотреть систему <ArrowDown size={16} /></a>
-                                </div>
+                    <div className="landing-hero-inner landing-hero-grid">
+                        <motion.div className="landing-hero-copy" {...heroMotion}>
+                            <p className="landing-eyebrow"><span /> CRM ДЛЯ АВТОСЕРВИСА · GARAGEOS</p>
+                            <h1>Клиент, автомобиль и заказ <span>в одной рабочей цепочке.</span></h1>
+                            <p className="landing-hero-description">
+                                Свяжите запись с заказ-нарядом, назначьте мастера и следите за этапами и учётом оплат — в одном рабочем пространстве.
+                            </p>
+                            <div className="landing-actions">
+                                <Link
+                                    className="landing-button landing-button-primary"
+                                    href={entryHref}
+                                    method={entryMethod}
+                                >
+                                    {workspaceUrl ? 'Открыть систему' : 'Открыть демо на 1 час'}
+                                    <ArrowRight size={17} />
+                                </Link>
+                                <a className="landing-button landing-button-secondary" href="#workflow">
+                                    Как это работает
+                                </a>
                             </div>
+                            <p className="landing-demo-note">
+                                <Check size={15} /> Отдельная демо-организация · Только синтетические данные
+                            </p>
                         </motion.div>
 
-                        <motion.div className="landing-browser" id="showcase" {...(reduceMotion ? {} : { initial: { opacity: 1, y: 18, scale: 0.99 }, animate: { opacity: 1, y: 0, scale: 1 }, transition: { delay: 0.18, duration: 0.55, ease: 'easeOut' as const } })}>
-                            <div className="landing-browser-bar">
-                                <div className="landing-window-controls" aria-hidden="true"><i /><i /><i /></div>
-                                <div className="landing-address"><span />GarageOS.local/demo</div>
-                                <span className="landing-live-label"><i /> Демо</span>
-                            </div>
-                            <iframe src="/demo" title="Рабочая демонстрация GarageOS" loading="lazy" />
+                        <motion.div
+                            className="landing-hero-showcase"
+                            id="showcase"
+                            {...(reduceMotion
+                                ? {}
+                                : {
+                                      initial: { opacity: 0, y: 20, scale: 0.99 },
+                                      animate: { opacity: 1, y: 0, scale: 1 },
+                                      transition: { delay: 0.1, duration: 0.65, ease: 'easeOut' as const },
+                                  })}
+                        >
+                            <MacBrowserMockup
+                                src="/images/product/dashboard-desktop.png"
+                                alt="Панель GarageOS с обзором демонстрационного автосервиса и синтетическими данными"
+                                label="Реальный интерфейс"
+                                priority
+                            />
+                            <FloatingDashboardCard />
                         </motion.div>
-                        <div className="landing-hero-caption"><span>Реальный интерфейс GarageOS</span><span>Демо-организация · только просмотр</span></div>
+                        <div className="landing-hero-caption">
+                            <span>Реальные экраны GarageOS</span>
+                            <span>Демо не связано с рабочими организациями</span>
+                        </div>
                     </div>
                 </section>
 
-                <section className="landing-intro" aria-label="GarageOS в работе">
+                <section className="landing-proof-strip" aria-label="Основные процессы GarageOS">
+                    <div className="landing-content">
+                        <span>От первого обращения до закрытия заказа</span>
+                        <ul>
+                            <li><UsersRound size={16} /> Клиенты и авто</li>
+                            <li><CalendarDays size={16} /> Записи</li>
+                            <li><ClipboardList size={16} /> Заказ-наряды</li>
+                            <li><CreditCard size={16} /> Учёт оплат</li>
+                        </ul>
+                    </div>
+                </section>
+
+                <section className="landing-intro" aria-labelledby="landing-problem-heading">
                     <div className="landing-content landing-intro-grid">
-                        <p className="landing-section-index">01 / РАБОЧИЙ ПРОЦЕСС</p>
-                        <div><h2>Сервис под контролем.<br /><span>Без таблиц вразнобой.</span></h2><p className="landing-lead">От первого звонка до закрытого заказ-наряда — вся история работы остаётся связанной.</p></div>
-                        <div className="landing-flow" aria-label="Процесс работы в GarageOS"><span>Клиент</span><b>→</b><span>Автомобиль</span><b>→</b><span>Запись</span><b>→</b><span>Заказ-наряд</span></div>
+                        <p className="landing-section-index">РАБОЧИЙ ПРОЦЕСС</p>
+                        <div>
+                            <h2 id="landing-problem-heading">На вопрос о машине — <span>ответ в её заказе.</span></h2>
+                            <p className="landing-lead">
+                                Когда данные клиента, автомобиля и ремонта связаны, команде проще продолжить работу с нужного этапа. GarageOS сохраняет этот контекст в карточках и заказах.
+                            </p>
+                        </div>
+                        <ol className="landing-flow" aria-label="Путь заказа в GarageOS">
+                            <li>Клиент и авто</li>
+                            <li>Запись</li>
+                            <li>Заказ-наряд</li>
+                            <li>Этапы работ</li>
+                            <li>Учёт оплаты</li>
+                        </ol>
                     </div>
                 </section>
 
-                <section className="landing-features" id="features">
+                <section className="landing-features" id="features" aria-labelledby="landing-features-heading">
                     <div className="landing-content">
-                        <div className="landing-section-heading"><p className="landing-section-index">02 / ВОЗМОЖНОСТИ</p><h2>Всё связано.<br /><span>Ничего не теряется.</span></h2><p>Основные процессы сервиса — в одном понятном рабочем пространстве.</p></div>
-                        <div className="landing-feature-list">
-                            {benefits.map((item) => <article className="landing-feature-row" key={item.number}><span className="landing-feature-number">{item.number}</span><h3>{item.title}</h3><p>{item.text}</p><ArrowUpRight size={19} aria-hidden="true" /></article>)}
+                        <div className="landing-section-heading">
+                            <p className="landing-section-index">ВОЗМОЖНОСТИ</p>
+                            <h2 id="landing-features-heading">Всё важное — <span>вокруг заказа.</span></h2>
+                            <p>Инструменты для ежедневной работы автосервиса — без обещаний за функции, которых пока нет.</p>
+                        </div>
+                        <div className="landing-capability-grid">
+                            {capabilities.map(({ icon: Icon, title, description }, index) => (
+                                <article className="landing-capability-card" key={title}>
+                                    <span className="landing-capability-icon"><Icon size={19} strokeWidth={1.8} /></span>
+                                    <span className="landing-capability-number">0{index + 1}</span>
+                                    <h3>{title}</h3>
+                                    <p>{description}</p>
+                                </article>
+                            ))}
                         </div>
                     </div>
                 </section>
 
-                <section className="landing-steps">
+                <section className="landing-showcase" aria-labelledby="landing-showcase-heading">
+                    <div className="landing-content">
+                        <div className="landing-section-heading">
+                            <p className="landing-section-index">ИНТЕРФЕЙС GARAGEOS</p>
+                            <h2 id="landing-showcase-heading">Посмотрите, <span>как это выглядит.</span></h2>
+                            <p>Скриншоты реального приложения. Демонстрационные записи вымышлены.</p>
+                        </div>
+                        <div className="landing-feature-showcases">
+                            <ProductShowcase
+                                index="01"
+                                title="Заказы по этапам"
+                                description="Видно, какие работы приняты, выполняются, ждут запчасти или готовы к выдаче."
+                                src="/images/product/orders-kanban-desktop.png"
+                                alt="Доска заказов GarageOS по этапам на синтетических демонстрационных данных"
+                            />
+                            <ProductShowcase
+                                index="02"
+                                title="Клиенты и автомобили"
+                                description="Откройте карточку и найдите связанные автомобили и историю заказов."
+                                src="/images/product/clients-desktop.png"
+                                alt="Клиентская база GarageOS с синтетическими демонстрационными данными"
+                            />
+                            <ProductShowcase
+                                index="03"
+                                title="Операционные показатели"
+                                description="В Business доступны отчёты по заказам, оплатам, расходам и загрузке сотрудников."
+                                src="/images/product/analytics-desktop.png"
+                                alt="Экран аналитики GarageOS на синтетических демонстрационных данных"
+                            />
+                        </div>
+                    </div>
+                </section>
+
+                <section className="landing-mobile" id="mobile" aria-labelledby="landing-mobile-heading">
+                    <div className="landing-content landing-mobile-grid">
+                        <motion.div
+                            className="landing-mobile-copy"
+                            initial={reduceMotion ? false : { opacity: 0, x: -18 }}
+                            whileInView={reduceMotion ? undefined : { opacity: 1, x: 0 }}
+                            viewport={{ once: true, amount: 0.25 }}
+                            transition={{ duration: reduceMotion ? 0 : 0.5 }}
+                        >
+                            <p className="landing-section-index">МОБИЛЬНАЯ ВЕРСИЯ</p>
+                            <h2 id="landing-mobile-heading">Работайте с GarageOS <span>в браузере телефона.</span></h2>
+                            <p>
+                                Откройте то же рабочее пространство на компьютере или смартфоне. Проверьте нужные карточки и действия на своём устройстве до регистрации.
+                            </p>
+                            <ul>
+                                <li><Check size={16} /> Адаптивный веб-интерфейс</li>
+                                <li><Check size={16} /> Те же данные организации</li>
+                                <li><Check size={16} /> Без отдельного приложения</li>
+                            </ul>
+                            <Link className="landing-text-link" href={entryHref} method={entryMethod}>
+                                {workspaceUrl ? 'Открыть рабочее пространство' : 'Проверить демо на телефоне'}
+                                <ArrowUpRight size={15} />
+                            </Link>
+                        </motion.div>
+                        <motion.div
+                            className="landing-device-scene"
+                            initial={reduceMotion ? false : { opacity: 0, y: 20 }}
+                            whileInView={reduceMotion ? undefined : { opacity: 1, y: 0 }}
+                            viewport={{ once: true, amount: 0.2 }}
+                            transition={{ duration: reduceMotion ? 0 : 0.6 }}
+                        >
+                            <DeviceComparison />
+                        </motion.div>
+                    </div>
+                </section>
+
+                <section className="landing-steps" id="workflow" aria-labelledby="landing-workflow-heading">
                     <div className="landing-content landing-steps-grid">
-                        <div><p className="landing-section-index">03 / БЫСТРЫЙ СТАРТ</p><h2>Начните с простого.</h2></div>
-                        <ol>{['Создайте организацию', 'Добавьте клиентов и автомобили', 'Управляйте сервисом в GarageOS'].map((step, index) => <li key={step}><span>0{index + 1}</span><p>{step}</p><Check size={17} /></li>)}</ol>
+                        <div>
+                            <p className="landing-section-index">КАК РАБОТАЕТ</p>
+                            <h2 id="landing-workflow-heading">От записи <span>до закрытия заказа.</span></h2>
+                            <p className="landing-workflow-intro">Один сценарий, в котором клиент, автомобиль и выполненная работа остаются связаны.</p>
+                        </div>
+                        <ol>
+                            <li><span>01</span><p>Добавьте клиента и автомобиль</p><Check size={17} /></li>
+                            <li><span>02</span><p>Запланируйте визит и выберите мастера</p><Check size={17} /></li>
+                            <li><span>03</span><p>Создайте заказ-наряд и ведите его по этапам</p><Check size={17} /></li>
+                            <li><span>04</span><p>Зафиксируйте оплату и вернитесь к истории</p><Check size={17} /></li>
+                        </ol>
                     </div>
                 </section>
 
-                <section className="landing-pricing" id="pricing">
+                <section className="landing-pricing" id="pricing" aria-labelledby="landing-pricing-heading">
                     <div className="landing-content">
-                        <div className="landing-section-heading landing-pricing-heading"><p className="landing-section-index">04 / ТАРИФЫ</p><h2>Выберите масштаб.</h2><p>Два действующих тарифа GarageOS. Без скрытых пакетов.</p></div>
+                        <div className="landing-section-heading landing-pricing-heading">
+                            <p className="landing-section-index">ТАРИФЫ</p>
+                            <h2 id="landing-pricing-heading">Начните с нужного масштаба.</h2>
+                            <p>Состав и цены загружаются из действующего каталога GarageOS.</p>
+                        </div>
                         <div className="landing-plans">
-                            {plans.map((plan, index) => <article className={`landing-plan${index === 1 ? ' landing-plan-featured' : ''}`} key={plan.key}>
-                                <div className="landing-plan-top"><h3>{plan.name}</h3>{index === 1 && <span>Для растущей команды</span>}</div>
-                                <p className="landing-plan-price">{formatPrice(plan.price)} <span>₸ <small>/ месяц</small></span></p>
-                                <p className="landing-plan-limit">До {plan.max_users} сотрудников</p>
-                                <ul>{plan.features.filter((feature) => featureNames[feature]).map((feature) => <li key={feature}><Check size={15} /><span>{featureNames[feature].replace('{count}', String(plan.max_users))}</span></li>)}</ul>
-                                <Link className="landing-button landing-button-plan" href="/register">Выбрать {plan.name} <ArrowRight size={16} /></Link>
-                            </article>)}
+                            {plans.map((plan) => {
+                                const isBusiness = plan.key === 'business';
+                                const highlights = getPlanHighlights(plan);
+                                const employeeLimit = plan.max_users === null
+                                    ? 'Без ограничений по числу сотрудников'
+                                    : `До ${plan.max_users} сотрудников`;
+                                const branchLimit = plan.features.includes('branches')
+                                    ? plan.max_branches === null
+                                        ? 'Филиалы без заданного лимита'
+                                        : `Филиалов: до ${plan.max_branches}`
+                                    : null;
+
+                                return (
+                                    <article className={`landing-plan${isBusiness ? ' landing-plan-featured' : ''}`} key={plan.key}>
+                                        <div className="landing-plan-top">
+                                            <div>
+                                                <p className="landing-plan-eyebrow">{isBusiness ? 'РАСШИРЕННЫЙ КОНТУР' : 'ОСНОВНОЙ РАБОЧИЙ ПРОЦЕСС'}</p>
+                                                <h3>{plan.name}</h3>
+                                            </div>
+                                            {isBusiness && <span>Для склада и филиалов</span>}
+                                        </div>
+                                        <p className="landing-plan-price">
+                                            {formatPrice(plan.price)}
+                                            <span>{plan.currency === 'KZT' ? '₸' : plan.currency}<small> / месяц</small></span>
+                                        </p>
+                                        <p className="landing-plan-limit">{employeeLimit}</p>
+                                        {branchLimit && <p className="landing-plan-limit">{branchLimit}</p>}
+                                        {isBusiness && <p className="landing-plan-includes">Все возможности тарифа Start, плюс:</p>}
+                                        <ul>
+                                            {highlights.map((feature) => (
+                                                <li key={feature}><Check size={15} /><span>{featureNames[feature]}</span></li>
+                                            ))}
+                                        </ul>
+                                        <Link className="landing-button landing-button-plan" href={registerHref}>
+                                            {workspaceUrl ? 'Открыть систему' : 'Создать аккаунт'}
+                                            <ArrowRight size={16} />
+                                        </Link>
+                                        <p className="landing-plan-note">
+                                            {isBusiness
+                                                ? 'Новый аккаунт создаётся на Start. Запрос на Business отправляется из кабинета.'
+                                                : 'Филиалы доступны в тарифе Business.'}
+                                        </p>
+                                    </article>
+                                );
+                            })}
+                        </div>
+                        <p className="landing-pricing-footnote">
+                            Учёт оплат в GarageOS не является онлайн-эквайрингом. Подключение тарифа подтверждается администратором.
+                        </p>
+                    </div>
+                </section>
+
+                <section className="landing-faq" id="faq" aria-labelledby="landing-faq-heading">
+                    <div className="landing-content landing-faq-grid">
+                        <div>
+                            <p className="landing-section-index">ВОПРОСЫ</p>
+                            <h2 id="landing-faq-heading">Коротко <span>о важном.</span></h2>
+                            <p className="landing-faq-intro">Возможности и ограничения — до регистрации, а не после.</p>
+                            <Link href={entryHref} method={entryMethod} className="landing-text-link">
+                                {workspaceUrl ? 'Открыть систему' : 'Открыть демо на 1 час'}
+                                <ArrowUpRight size={15} />
+                            </Link>
+                        </div>
+                        <div className="landing-questions">
+                            {questions.map(({ question, answer }) => (
+                                <details key={question}>
+                                    <summary>{question}<ChevronDown size={18} /></summary>
+                                    <p>{answer}</p>
+                                </details>
+                            ))}
                         </div>
                     </div>
                 </section>
 
-                <section className="landing-faq" id="faq">
-                    <div className="landing-content landing-faq-grid">
-                        <div><p className="landing-section-index">05 / ВОПРОСЫ</p><h2>Коротко<br />о важном.</h2><Link href="/demo" className="landing-text-link">Открыть демо <ArrowUpRight size={15} /></Link></div>
-                        <div className="landing-questions">{questions.map(({ question, answer }) => <details key={question}><summary>{question}<ChevronDown size={18} /></summary><p>{answer}</p></details>)}</div>
+                <section className="landing-final-cta" aria-labelledby="landing-final-heading">
+                    <div className="landing-content landing-final-grid">
+                        <div>
+                            <p className="landing-section-index">GARAGEOS · ДЕМО НА 1 ЧАС</p>
+                            <h2 id="landing-final-heading">Проверьте путь заказа <span>на реальных экранах.</span></h2>
+                            <p>Откройте отдельную демо-организацию и пройдите сценарий на синтетических данных.</p>
+                        </div>
+                        <Link className="landing-button landing-button-primary" href={entryHref} method={entryMethod}>
+                            {workspaceUrl ? 'Открыть систему' : 'Открыть демо на 1 час'}
+                            <ArrowRight size={17} />
+                        </Link>
                     </div>
                 </section>
-
-                <section className="landing-final-cta"><div className="landing-content"><p className="landing-section-index">GarageOS / WORKSPACE</p><h2>Пора навести порядок<br />в работе сервиса.</h2><Link className="landing-button landing-button-primary" href="/register">Создать рабочее пространство <ArrowRight size={17} /></Link></div></section>
             </main>
 
-            <footer className="landing-footer"><div className="landing-content"><a className="landing-brand" href="#top"><img src="/logo.jpg" alt="" /><span>GarageOS</span></a><p>Операционная система современного автосервиса</p><div><a href="#features">Возможности</a><a href="#pricing">Тарифы</a><a href="#faq">FAQ</a><Link href="/demo">Демо</Link><Link href="/login">Войти</Link></div><small>© {new Date().getFullYear()} GarageOS</small></div></footer>
+            <footer className="landing-footer">
+                <div className="landing-content">
+                    <a className="landing-brand" href="#top">
+                        <BrandLogo className="h-[38px] w-[68px]" theme="landing" />
+                    </a>
+                    <p>Клиенты, автомобили и заказы автосервиса — в одной рабочей цепочке.</p>
+                    <div>
+                        <a href="#features">Возможности</a>
+                        <a href="#mobile">Мобильная версия</a>
+                        <a href="#pricing">Тарифы</a>
+                        <a href="#faq">FAQ</a>
+                        <Link href={entryHref} method={entryMethod}>{entryLabel}</Link>
+                        <Link href={workspaceUrl ?? '/login'}>{workspaceUrl ? 'Рабочее пространство' : 'Войти'}</Link>
+                    </div>
+                    <small>© {new Date().getFullYear()} GarageOS</small>
+                </div>
+            </footer>
         </div>
     );
 }

@@ -31,6 +31,7 @@ class FinanceController extends Controller
         $user = request()->user();
         Gate::forUser($user)->authorize('viewAny', Expense::class);
         $organizationId = $user->organization_id;
+        $branchId = (int) request()->attributes->get('activeBranch')->id;
         $period = (string) request()->query('period', '30d');
         $periods = ['today', '7d', '30d', '90d', 'month', 'year', 'custom'];
         if (! in_array($period, $periods, true)) {
@@ -44,10 +45,11 @@ class FinanceController extends Controller
 
         $payments = Payment::query()
             ->where('organization_id', $organizationId)
+            ->whereHas('order', fn ($query) => $query->where('branch_id', $branchId))
             ->where('status', 'successful');
         $income = (int) (clone $payments)->whereBetween('paid_at', [$start, $end])->sum('amount');
         $previousIncome = (int) (clone $payments)->whereBetween('paid_at', [$previousStart, $previousEnd])->sum('amount');
-        $expenses = Expense::query()->where('organization_id', $organizationId);
+        $expenses = Expense::query()->where('organization_id', $organizationId)->where('branch_id', $branchId);
         $expenseTotal = (int) (clone $expenses)
             ->whereDate('expense_date', '>=', $start->toDateString())
             ->whereDate('expense_date', '<=', $end->toDateString())
@@ -59,6 +61,7 @@ class FinanceController extends Controller
 
         $periodOrders = Order::query()
             ->where('organization_id', $organizationId)
+            ->where('branch_id', $branchId)
             ->whereBetween('opened_at', [$start, $end]);
         $orderCount = (clone $periodOrders)->count();
         $averageCheck = $orderCount > 0
@@ -115,6 +118,7 @@ class FinanceController extends Controller
                     ->where('clients.organization_id', '=', $organizationId);
             })
             ->where('orders.organization_id', $organizationId)
+            ->where('orders.branch_id', $branchId)
             ->where('orders.balance', '>', 0)
             ->select(['clients.id', 'clients.name', 'clients.phone', 'clients.deleted_at'])
             ->selectRaw('SUM(orders.balance) as debt, COUNT(orders.id) as open_orders, MAX(orders.opened_at) as last_order_at')
@@ -170,7 +174,7 @@ class FinanceController extends Controller
                 'expensesChange' => $this->percentageChange($expenseTotal, $previousExpenses),
                 'profit' => $income - $expenseTotal,
                 'profitChange' => $this->percentageChange($income - $expenseTotal, $previousIncome - $previousExpenses),
-                'debt' => (int) Order::where('organization_id', $organizationId)->where('balance', '>', 0)->sum('balance'),
+                'debt' => (int) Order::where('organization_id', $organizationId)->where('branch_id', $branchId)->where('balance', '>', 0)->sum('balance'),
                 'averageCheck' => $averageCheck,
                 'orders' => $orderCount,
             ],
@@ -185,13 +189,18 @@ class FinanceController extends Controller
     public function storeExpense(StoreExpenseRequest $request, CreateExpense $createExpense): RedirectResponse
     {
         Gate::forUser($request->user())->authorize('create', Expense::class);
-        $createExpense->handle($request->user(), $request->validated());
+        $createExpense->handle(
+            $request->user(),
+            $request->validated(),
+            (int) $request->attributes->get('activeBranch')->id,
+        );
 
         return $this->backToReport($request, 'Расход записан.');
     }
 
     public function updateExpense(UpdateExpenseRequest $request, Expense $expense, UpdateExpense $updateExpense): RedirectResponse
     {
+        $this->ensureCurrentBranch($request, $expense);
         Gate::forUser($request->user())->authorize('update', $expense);
         $updateExpense->handle($request->user(), $expense, $request->validated());
 
@@ -200,6 +209,7 @@ class FinanceController extends Controller
 
     public function archiveExpense(Request $request, Expense $expense, ArchiveExpense $archiveExpense): RedirectResponse
     {
+        $this->ensureCurrentBranch($request, $expense);
         Gate::forUser($request->user())->authorize('delete', $expense);
         $archiveExpense->handle($request->user(), $expense);
 
@@ -286,6 +296,14 @@ class FinanceController extends Controller
         };
 
         return [$start, now()];
+    }
+
+    private function ensureCurrentBranch(Request $request, Expense $expense): void
+    {
+        abort_unless(
+            (int) $expense->branch_id === (int) $request->attributes->get('activeBranch')?->id,
+            404,
+        );
     }
 
     private function backToReport(Request $request, string $message): RedirectResponse

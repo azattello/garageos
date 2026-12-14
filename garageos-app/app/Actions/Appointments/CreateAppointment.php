@@ -10,7 +10,7 @@ use Illuminate\Validation\ValidationException;
 
 class CreateAppointment
 {
-    public function handle(User $user, array $data): Appointment
+    public function handle(User $user, array $data, ?int $branchId = null): Appointment
     {
         abort_unless($user->organization_id && in_array($user->role, ['owner', 'manager'], true), 403);
         $organization = $user->organization;
@@ -26,7 +26,7 @@ class CreateAppointment
         if ($mechanic && Appointment::query()->where('organization_id', $user->organization_id)->where('mechanic_id', $mechanic->id)->whereNotIn('status', ['cancelled', 'completed'])->where('start_at', '<', $data['end_at'])->where('end_at', '>', $data['start_at'])->exists()) {
             throw ValidationException::withMessages(['start_at' => 'Мастер уже занят в это время.']);
         }
-        $appointment = Appointment::create([...$data, 'organization_id' => $user->organization_id, 'created_by' => $user->id, 'status_id' => $appointmentStatus->id, 'status' => $appointmentStatus->slug]);
+        $appointment = Appointment::create([...$data, 'organization_id' => $user->organization_id, 'branch_id' => $branchId, 'created_by' => $user->id, 'status_id' => $appointmentStatus->id, 'status' => $appointmentStatus->slug]);
         Activity::record('appointment.created', $appointment, $user);
 
         return $appointment;

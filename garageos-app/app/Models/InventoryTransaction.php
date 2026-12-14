@@ -4,10 +4,13 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use App\Models\Concerns\BelongsToBranch;
 
 class InventoryTransaction extends Model
 {
-    protected $fillable = ['organization_id', 'part_id', 'type', 'quantity', 'reserved_delta', 'unit_cost', 'user_id', 'reference_type', 'reference_id', 'note'];
+    use BelongsToBranch;
+
+    protected $fillable = ['organization_id', 'branch_id', 'part_id', 'type', 'quantity', 'reserved_delta', 'unit_cost', 'user_id', 'reference_type', 'reference_id', 'note'];
 
     protected function casts(): array
     {

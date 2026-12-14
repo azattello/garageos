@@ -3,9 +3,11 @@
     "type": "module",
     "scripts": {
         "build": "vite build",
-        "dev": "vite"
+        "dev": "vite",
+        "test:visual": "npm run build && playwright test tests/e2e/landing.spec.ts tests/e2e/demo-mobile.spec.ts"
     },
     "devDependencies": {
+        "@playwright/test": "^1.65.2",
         "@tailwindcss/vite": "^4.0.0",
         "@types/react": "^19.3.0",
         "@types/react-dom": "^19.3.0",

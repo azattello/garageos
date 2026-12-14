@@ -6,12 +6,14 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use App\Models\Concerns\BelongsToBranch;
 
 class Part extends Model
 {
     use HasFactory;
+    use BelongsToBranch;
 
-    protected $fillable = ['organization_id', 'name', 'sku', 'supplier', 'cost_price', 'sale_price', 'stock', 'reserved_stock', 'min_stock', 'unit', 'active'];
+    protected $fillable = ['organization_id', 'branch_id', 'name', 'sku', 'supplier', 'cost_price', 'sale_price', 'stock', 'reserved_stock', 'min_stock', 'unit', 'active'];
 
     protected function casts(): array
     {

@@ -21,9 +21,18 @@ class AdminDashboardMetricsTest extends TestCase
         $activeOrganization = Organization::create(['name' => 'Active', 'slug' => 'dashboard-active']);
         $expiredOrganization = Organization::create(['name' => 'Expired', 'slug' => 'dashboard-expired']);
         $unpaidOrganization = Organization::create(['name' => 'Unpaid', 'slug' => 'dashboard-unpaid']);
-        $activeSubscription = Subscription::create(['organization_id' => $activeOrganization->id, 'plan' => 'start', 'status' => 'active', 'max_users' => 3, 'starts_at' => now()->subMonth(), 'ends_at' => now()->addMonth()]);
+        $activeSubscription = Subscription::create([
+            'organization_id' => $activeOrganization->id,
+            'plan' => 'start',
+            'status' => 'active',
+            'max_users' => 0,
+            'price_amount' => 39900,
+            'price_currency' => 'KZT',
+            'starts_at' => now()->subMonth(),
+            'ends_at' => now()->addMonth(),
+        ]);
         Subscription::create(['organization_id' => $expiredOrganization->id, 'plan' => 'business', 'status' => 'expired', 'max_users' => 10, 'starts_at' => now()->subYear(), 'ends_at' => now()->subMonth()]);
-        Subscription::create(['organization_id' => $unpaidOrganization->id, 'plan' => 'business', 'status' => 'active', 'max_users' => 10, 'starts_at' => now()->subDay(), 'ends_at' => now()->addMonth()]);
+        Subscription::create(['organization_id' => $unpaidOrganization->id, 'plan' => 'business', 'status' => 'pending_payment', 'max_users' => 10]);
         SaasPayment::create(['organization_id' => $activeOrganization->id, 'subscription_id' => $activeSubscription->id, 'plan' => 'start', 'amount' => 39900, 'currency' => 'KZT', 'status' => 'paid', 'reference' => 'DASHBOARD-PAID-001', 'paid_at' => now()]);
         SaasRevenue::create(['organization_id' => $activeOrganization->id, 'category' => 'subscription', 'amount' => 25000, 'currency' => 'KZT', 'received_at' => now()->toDateString(), 'description' => 'Текущий период']);
         SaasExpense::create(['category' => 'hosting', 'amount' => 5000, 'currency' => 'KZT', 'expense_date' => now()->toDateString(), 'description' => 'Infrastructure']);
@@ -38,6 +47,7 @@ class AdminDashboardMetricsTest extends TestCase
                 ->where('metrics.arr', 478800)
                 ->where('metrics.arpu', 39900)
                 ->where('metrics.payingOrganizations', 1)
+                ->where('metrics.pendingPaymentSubscriptions', 1)
                 ->where('metrics.revenueMonth', 25000)
                 ->where('metrics.expensesMonth', 5000)
                 ->where('metrics.netMonth', 20000)

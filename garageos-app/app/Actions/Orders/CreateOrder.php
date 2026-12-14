@@ -13,10 +13,10 @@ use App\Support\Activity;
 
 class CreateOrder
 {
-    public function handle(User $user, array $data): Order
+    public function handle(User $user, array $data, ?int $branchId = null): Order
     {
         abort_unless($user->organization_id, 403);
-        return DB::transaction(function () use ($user, $data): Order {
+        return DB::transaction(function () use ($user, $data, $branchId): Order {
             $organization = Organization::whereKey($user->organization_id)->lockForUpdate()->firstOrFail();
             $client = $organization->clients()->findOrFail($data['client_id']);
             $car = $client->cars()->where('organization_id', $user->organization_id)->where('active', true)->find($data['car_id']);
@@ -25,7 +25,7 @@ class CreateOrder
             }
             $status = $this->status($user->organization_id, 'new', 'Новый', 1);
             $number = 'ЗН-'.str_pad((string) ($organization->orders()->count() + 1), 5, '0', STR_PAD_LEFT);
-            $order = Order::create([...$data, 'organization_id' => $user->organization_id, 'number' => $number, 'status_id' => $status->id, 'opened_at' => now(), 'created_by' => $user->id, 'balance' => 0]);
+            $order = Order::create([...$data, 'organization_id' => $user->organization_id, 'branch_id' => $branchId, 'number' => $number, 'status_id' => $status->id, 'opened_at' => now(), 'created_by' => $user->id, 'balance' => 0]);
             OrderCreated::dispatch($order);
             Activity::record('order.created', $order, $user);
             return $order;

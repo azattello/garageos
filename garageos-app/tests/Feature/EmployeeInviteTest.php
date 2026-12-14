@@ -30,18 +30,17 @@ class EmployeeInviteTest extends TestCase
         $this->assertDatabaseHas('notifications', ['user_id' => $owner->id, 'type' => 'employee_invited']);
     }
 
-    public function test_owner_cannot_invite_beyond_plan_user_limit(): void
+    public function test_owner_can_invite_employees_beyond_the_old_plan_limit(): void
     {
         $organization = Organization::create(['name' => 'Garage A', 'slug' => 'garage-a']);
         Subscription::create(['organization_id' => $organization->id, 'plan' => 'start', 'status' => 'trialing', 'trial_ends_at' => now()->addDays(14), 'max_users' => 3]);
         $owner = User::factory()->create(['organization_id' => $organization->id, 'role' => 'owner']);
-        User::factory()->create(['organization_id' => $organization->id, 'role' => 'manager']);
-        User::factory()->create(['organization_id' => $organization->id, 'role' => 'mechanic']);
+        User::factory()->count(12)->create(['organization_id' => $organization->id, 'role' => 'mechanic']);
 
         $response = $this->actingAs($owner)->post('/employees/invite', ['email' => 'mechanic@example.test', 'role' => 'mechanic']);
 
-        $response->assertStatus(403);
-        $this->assertDatabaseMissing('user_invites', ['organization_id' => $organization->id, 'email' => 'mechanic@example.test']);
+        $response->assertRedirect('/employees')->assertSessionHas('invite_url');
+        $this->assertDatabaseHas('user_invites', ['organization_id' => $organization->id, 'email' => 'mechanic@example.test']);
     }
 
     public function test_client_portal_accounts_do_not_consume_employee_seats(): void

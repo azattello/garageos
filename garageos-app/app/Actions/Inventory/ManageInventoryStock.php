@@ -52,6 +52,7 @@ class ManageInventoryStock
 
             $transaction = InventoryTransaction::create([
                 'organization_id' => $user->organization_id,
+                'branch_id' => $lockedPart->branch_id,
                 'part_id' => $lockedPart->id,
                 'type' => $type,
                 'quantity' => round($delta, 2),
@@ -87,6 +88,9 @@ class ManageInventoryStock
             }
 
             $part = Part::where('organization_id', $user->organization_id)->lockForUpdate()->findOrFail($lockedItem->part_id);
+            if ($part->branch_id !== $lockedItem->order?->branch_id) {
+                throw ValidationException::withMessages(['part_id' => 'Запчасть должна находиться в том же филиале, что и заказ.']);
+            }
             $quantity = (float) $lockedItem->quantity;
             $available = round((float) $part->stock - (float) $part->reserved_stock, 2);
             if ($available < $quantity) {
@@ -159,6 +163,7 @@ class ManageInventoryStock
     {
         $transaction = InventoryTransaction::create([
             'organization_id' => $user->organization_id,
+            'branch_id' => $part->branch_id,
             'part_id' => $part->id,
             'type' => $type,
             'quantity' => round($quantity, 2),

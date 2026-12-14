@@ -5,12 +5,14 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use App\Models\Concerns\BelongsToBranch;
 
 class Appointment extends Model
 {
     use HasFactory;
+    use BelongsToBranch;
 
-    protected $fillable = ['organization_id', 'client_id', 'car_id', 'mechanic_id', 'service_id', 'status_id', 'order_id', 'start_at', 'end_at', 'status', 'comment', 'created_by'];
+    protected $fillable = ['organization_id', 'branch_id', 'client_id', 'car_id', 'mechanic_id', 'service_id', 'status_id', 'order_id', 'start_at', 'end_at', 'status', 'comment', 'created_by'];
 
     protected function casts(): array
     {

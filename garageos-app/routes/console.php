@@ -4,6 +4,7 @@ use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 use App\Actions\Subscriptions\ExpireSubscription;
+use App\Services\Demo\PurgeExpiredDemoWorkspaces;
 use App\Models\ActivityLog;
 use App\Models\OrderPhoto;
 use App\Models\Subscription;
@@ -35,6 +36,13 @@ Artisan::command('subscriptions:expire', function (ExpireSubscription $expireSub
 })->purpose('Expire trial and paid subscriptions whose end date has passed');
 
 Schedule::command('subscriptions:expire')->everyFiveMinutes()->withoutOverlapping();
+
+Artisan::command('demos:purge-expired', function (PurgeExpiredDemoWorkspaces $purgeExpiredDemoWorkspaces) {
+    $count = $purgeExpiredDemoWorkspaces->handle();
+    $this->info("Purged {$count} expired demo workspaces.");
+})->purpose('Delete expired demo workspaces and their uploaded files');
+
+Schedule::command('demos:purge-expired')->everyFiveMinutes()->withoutOverlapping();
 
 Artisan::command('photos:secure-migrate', function () {
     $migrated = 0;

@@ -10,12 +10,12 @@ class SaasPayment extends Model
 {
     protected $fillable = [
         'organization_id', 'subscription_id', 'subscription_change_request_id', 'plan', 'amount',
-        'currency', 'method', 'status', 'reference', 'description', 'paid_at', 'created_by',
+        'currency', 'method', 'status', 'reference', 'description', 'paid_at', 'applied_at', 'created_by',
     ];
 
     protected function casts(): array
     {
-        return ['amount' => 'integer', 'paid_at' => 'datetime'];
+        return ['amount' => 'integer', 'paid_at' => 'datetime', 'applied_at' => 'datetime'];
     }
 
     public function organization(): BelongsTo { return $this->belongsTo(Organization::class); }

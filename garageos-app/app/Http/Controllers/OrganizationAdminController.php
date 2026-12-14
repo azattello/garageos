@@ -26,7 +26,7 @@ class OrganizationAdminController extends Controller
 			'search' => ['nullable', 'string', 'max:120'],
 			'status' => ['nullable', Rule::in(['active', 'blocked', 'archived'])],
 			'plan' => ['nullable', 'string', Rule::in(array_keys($plans->all()))],
-			'subscription_status' => ['nullable', Rule::in(['trialing', 'active', 'expired', 'suspended', 'cancelled'])],
+			'subscription_status' => ['nullable', Rule::in(['trialing', 'pending_payment', 'active', 'expired', 'suspended', 'cancelled'])],
 			'from' => ['nullable', 'date_format:Y-m-d'],
 			'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
 		]);
@@ -83,11 +83,12 @@ class OrganizationAdminController extends Controller
 			'phone' => ['nullable', 'string', 'max:50'],
 			'email' => ['nullable', 'email', 'max:255'],
 			'plan' => ['required', 'string', Rule::in(array_keys($plans->all()))],
-			'trial_days' => ['required', 'integer', 'min:1', 'max:365'],
+			'trial_days' => ['required', 'integer', 'min:0', 'max:365'],
 			'status' => ['required', Rule::in(['active', 'blocked'])],
 		]);
 
 		$owner = DB::transaction(function () use ($request, $register, $plans, $data) {
+			$trialDays = (int) $data['trial_days'];
 			$owner = $register->handle([
 				'name' => $data['owner_name'],
 				'business_name' => $data['name'],
@@ -103,10 +104,12 @@ class OrganizationAdminController extends Controller
 			]);
 			$organization->subscription()->update([
 				'plan' => $data['plan'],
-				'status' => 'trialing',
-				'max_users' => $plans->get($data['plan'])['max_users'],
-				'trial_ends_at' => now()->addDays((int) $data['trial_days']),
-				'starts_at' => now(),
+				'status' => $trialDays > 0 ? 'trialing' : 'pending_payment',
+				'max_users' => $plans->get($data['plan'])['max_users'] ?? 0,
+				'price_amount' => $plans->get($data['plan'])['price'],
+				'price_currency' => $plans->get($data['plan'])['currency'],
+				'trial_ends_at' => $trialDays > 0 ? now()->addDays($trialDays) : null,
+				'starts_at' => $trialDays > 0 ? now() : null,
 				'ends_at' => null,
 			]);
 			ActivityLog::create([
@@ -115,7 +118,7 @@ class OrganizationAdminController extends Controller
 				'action' => 'organization.created_by_platform_admin',
 				'subject_type' => $organization->getMorphClass(),
 				'subject_id' => $organization->id,
-				'metadata' => ['owner_id' => $owner->id, 'plan' => $data['plan'], 'trial_days' => (int) $data['trial_days'], 'status' => $data['status']],
+				'metadata' => ['owner_id' => $owner->id, 'plan' => $data['plan'], 'trial_days' => $trialDays, 'subscription_status' => $trialDays > 0 ? 'trialing' : 'pending_payment', 'status' => $data['status']],
 				'ip_address' => $request->ip(),
 				'user_agent' => $request->userAgent(),
 				'created_at' => now(),

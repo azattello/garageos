@@ -136,7 +136,7 @@ class EmployeeManagementTest extends TestCase
         ]);
 
         $this->post('/login', ['email' => $active->email, 'password' => 'secure-test-password'])
-            ->assertRedirect('/');
+            ->assertRedirect('/dashboard');
         $this->assertAuthenticatedAs($active);
         $this->assertNotNull($active->refresh()->last_login_at);
 

@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import type { PropsWithChildren } from 'react';
 import BrandLogo from '../components/BrandLogo';
+import ThemeToggle from '../components/ThemeToggle';
 
 const navigation = [
     { label: 'Главная', href: '/portal', icon: Home },
@@ -39,6 +40,7 @@ export default function ClientPortalLayout({
                         <BrandLogo compact />
                     </Link>
                     <div className="flex min-w-0 items-center gap-3">
+                        <ThemeToggle />
                         <div className="hidden min-w-0 text-right sm:block">
                             <p className="truncate text-xs font-medium">
                                 {clientName}

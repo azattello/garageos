@@ -34,7 +34,7 @@ class DashboardOnboardingTest extends TestCase
         Client::create(['organization_id' => $otherOrganization->id, 'name' => 'Other client', 'phone' => '+77000000000']);
 
         $this->actingAs($owner)
-            ->get('/')
+            ->get('/dashboard')
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->component('Dashboard')
@@ -61,7 +61,7 @@ class DashboardOnboardingTest extends TestCase
             'opened_at' => now(),
         ]);
 
-        $this->get('/')
+        $this->get('/dashboard')
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->where('onboarding.1.completed', true)

@@ -36,12 +36,13 @@ class SaasPaymentTest extends TestCase
             'amount' => 20000,
             'method' => 'bank_transfer',
             'status' => 'pending',
+            'reference' => 'SAAS-PAYMENT-002',
             'description' => 'Ожидаемый перевод',
         ])->assertRedirect();
         $pending = SaasPayment::where('status', 'pending')->firstOrFail();
         $this->assertDatabaseMissing('saas_revenues', ['payment_id' => $pending->id]);
 
-        $this->actingAs($admin)->post("/admin/payments/{$pending->id}/status", ['status' => 'paid'])->assertRedirect();
+        $this->actingAs($admin)->post("/admin/payments/{$pending->id}/status", ['status' => 'paid', 'reference' => 'SAAS-PAYMENT-002'])->assertRedirect();
         $this->assertDatabaseHas('saas_revenues', ['payment_id' => $pending->id, 'amount' => 20000]);
         $this->assertDatabaseCount('saas_revenues', 2);
 

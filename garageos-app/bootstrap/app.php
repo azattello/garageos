@@ -15,9 +15,11 @@ return Application::configure(basePath: dirname(__DIR__))
             'trial' => App\Http\Middleware\EnsureActiveSubscription::class,
             'feature' => App\Http\Middleware\EnsureSubscriptionFeature::class,
             'platform-admin' => App\Http\Middleware\EnsurePlatformAdmin::class,
+            'demo-safe' => App\Http\Middleware\BlockDemoExternalActions::class,
         ]);
         $middleware->web(append: [
             App\Http\Middleware\EnsureActiveAccount::class,
+            App\Http\Middleware\EnsureDemoSessionActive::class,
             App\Http\Middleware\HandleInertiaRequests::class,
         ]);
     })

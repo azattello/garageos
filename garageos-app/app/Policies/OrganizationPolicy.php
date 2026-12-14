@@ -19,7 +19,16 @@ class OrganizationPolicy
 
     public function viewSubscription(User $user, Organization $organization): bool
     {
-        return $user->organization_id === $organization->id && in_array($user->role, ['owner', 'manager'], true);
+        if ($user->organization_id !== $organization->id) {
+            return false;
+        }
+
+        if (in_array($user->role, ['owner', 'manager'], true)) {
+            return true;
+        }
+
+        return $organization->status !== 'active'
+            || in_array($organization->subscription?->status, ['pending_payment', 'expired', 'suspended', 'cancelled'], true);
     }
 
     public function managePlatform(User $user, Organization $organization): bool

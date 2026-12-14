@@ -18,6 +18,7 @@ use App\Http\Controllers\SearchController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\DemoController;
+use App\Http\Controllers\DemoSessionController;
 use App\Http\Controllers\SettingsCatalogController;
 use App\Http\Controllers\AnalyticsController;
 use App\Http\Controllers\InventoryController;
@@ -42,8 +43,10 @@ Route::middleware('guest')->group(function () {
 Route::get('/order/{token}', [PublicOrderController::class, 'show'])->middleware('throttle:30,1')->name('orders.public.show');
 Route::get('/order/{token}/photos/{photo}', [OrderPhotoController::class, 'public'])->middleware('throttle:60,1')->name('orders.public.photos.show');
 Route::get('/demo', DemoController::class)->name('demo');
+Route::post('/demo/start', [DemoSessionController::class, 'store'])->middleware('throttle:5,10,demo-start-')->name('demo.start');
+Route::get('/demo/expired', [DemoSessionController::class, 'expired'])->name('demo.expired');
 Route::get('/landing-preview', fn () => Inertia::render('LandingPreview/Index'))->name('landing.preview');
-Route::get('/', HomeController::class)->middleware('trial')->name('dashboard');
+Route::get('/', HomeController::class)->name('home');
 
 Route::middleware('auth')->group(function () {
     Route::get('/portal', [ClientPortalController::class, 'index'])->middleware('throttle:60,1')->name('client-portal.index');
@@ -54,7 +57,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/portal/account', [ClientPortalController::class, 'account'])->middleware('throttle:60,1')->name('client-portal.account');
     Route::get('/portal/photos/{photo}', [OrderPhotoController::class, 'portal'])->middleware('throttle:120,1')->name('client-portal.photos.show');
     Route::get('/subscription', [SubscriptionController::class, 'show'])->name('subscription');
-    Route::post('/subscription/plan-change', [SubscriptionController::class, 'requestPlanChange'])->middleware('throttle:5,1')->name('subscription.plan-change');
+    Route::post('/subscription/plan-change', [SubscriptionController::class, 'requestPlanChange'])->middleware(['throttle:5,1', 'demo-safe'])->name('subscription.plan-change');
     Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
     Route::prefix('admin')->middleware('platform-admin')->group(function () {
         Route::get('/', [AdminController::class, 'index'])->name('admin.index');
@@ -76,6 +79,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/subscriptions/{subscription}/action', [\App\Http\Controllers\AdminSubscriptionController::class, 'action'])->name('admin.subscriptions.action');
         Route::get('/analytics', [\App\Http\Controllers\AdminAnalyticsController::class, 'index'])->name('admin.analytics.index');
         Route::get('/plans', [\App\Http\Controllers\AdminPlanController::class, 'index'])->name('admin.plans.index');
+        Route::put('/plans/{plan}', [\App\Http\Controllers\AdminPlanController::class, 'update'])->name('admin.plans.update');
         Route::get('/audit-logs', [\App\Http\Controllers\AdminAuditLogController::class, 'index'])->name('admin.audit-logs.index');
         Route::get('/settings', [\App\Http\Controllers\AdminSettingsController::class, 'index'])->name('admin.settings.index');
         Route::put('/settings/general', [\App\Http\Controllers\AdminSettingsController::class, 'updateGeneral'])->name('admin.settings.general.update');
@@ -83,7 +87,13 @@ Route::middleware('auth')->group(function () {
     });
 });
 
-Route::middleware(['auth', 'trial'])->group(function () {
+Route::middleware(['auth', 'trial', \App\Http\Middleware\ResolveActiveBranch::class])->group(function () {
+    Route::get('/dashboard', \App\Http\Controllers\DashboardController::class)->name('dashboard');
+    Route::get('/branches', [\App\Http\Controllers\BranchController::class, 'index'])->middleware('feature:branches')->name('branches.index');
+    Route::post('/branches', [\App\Http\Controllers\BranchController::class, 'store'])->middleware('feature:branches')->name('branches.store');
+    Route::put('/branches/{branch}', [\App\Http\Controllers\BranchController::class, 'update'])->middleware('feature:branches')->name('branches.update');
+    Route::post('/branches/{branch}/status', [\App\Http\Controllers\BranchController::class, 'setStatus'])->middleware('feature:branches')->name('branches.status');
+    Route::post('/branches/{branch}/active', [\App\Http\Controllers\BranchController::class, 'setActive'])->middleware('feature:branches')->name('branches.active');
     Route::get('/analytics', AnalyticsController::class)->middleware('feature:advanced_analytics')->name('analytics.index');
     Route::get('/analytics/export', [AnalyticsController::class, 'export'])->middleware('feature:advanced_analytics')->name('analytics.export');
     Route::get('/finance', [FinanceController::class, 'index'])->middleware('feature:financial_reports')->name('finance.index');
@@ -99,7 +109,7 @@ Route::middleware(['auth', 'trial'])->group(function () {
     Route::get('/clients', [ClientController::class, 'index'])->name('clients.index');
     Route::get('/clients/{client}', [ClientController::class, 'show'])->name('clients.show');
     Route::post('/clients', [ClientController::class, 'store'])->name('clients.store');
-    Route::post('/clients/{client}/portal-access', [ClientController::class, 'enablePortalAccess'])->middleware('throttle:5,1')->name('clients.portal-access');
+    Route::post('/clients/{client}/portal-access', [ClientController::class, 'enablePortalAccess'])->middleware(['throttle:5,1', 'demo-safe'])->name('clients.portal-access');
     Route::delete('/clients/{client}', [ClientController::class, 'destroy'])->name('clients.destroy');
     Route::get('/cars', [CarController::class, 'index'])->name('cars.index');
     Route::post('/cars', [CarController::class, 'store'])->name('cars.store');
@@ -133,13 +143,13 @@ Route::middleware(['auth', 'trial'])->group(function () {
     Route::put('/orders/{order}/photos/{photo}', [OrderPhotoController::class, 'update'])->name('orders.photos.update');
     Route::delete('/orders/{order}/photos/{photo}', [OrderPhotoController::class, 'archive'])->name('orders.photos.archive');
     Route::get('/orders/{order}/photos/{photo}', [OrderPhotoController::class, 'staff'])->name('orders.photos.show');
-    Route::post('/orders/{order}/public-link', [OrderController::class, 'createPublicLink'])->middleware('throttle:5,1')->name('orders.public-link.store');
-    Route::post('/orders/{order}/public-link/revoke', [OrderController::class, 'revokePublicLinks'])->middleware('throttle:5,1')->name('orders.public-link.revoke');
+    Route::post('/orders/{order}/public-link', [OrderController::class, 'createPublicLink'])->middleware(['throttle:5,1', 'demo-safe'])->name('orders.public-link.store');
+    Route::post('/orders/{order}/public-link/revoke', [OrderController::class, 'revokePublicLinks'])->middleware(['throttle:5,1', 'demo-safe'])->name('orders.public-link.revoke');
     Route::get('/employees', [EmployeeController::class, 'index'])->name('employees.index');
     Route::put('/employees/{employee}', [EmployeeController::class, 'updateEmployee'])->name('employees.update');
     Route::post('/employees/{employee}/status', [EmployeeController::class, 'setEmployeeActive'])->name('employees.status');
-    Route::post('/employees/invite', [EmployeeController::class, 'invite'])->name('employees.invite');
-    Route::post('/employees/invites/{invite}/resend', [EmployeeController::class, 'resendInvite'])->name('employees.invites.resend');
+    Route::post('/employees/invite', [EmployeeController::class, 'invite'])->middleware('demo-safe')->name('employees.invite');
+    Route::post('/employees/invites/{invite}/resend', [EmployeeController::class, 'resendInvite'])->middleware('demo-safe')->name('employees.invites.resend');
     Route::post('/employees/invites/{invite}/revoke', [EmployeeController::class, 'revokeInvite'])->name('employees.invites.revoke');
     Route::get('/settings', [\App\Http\Controllers\SettingsController::class, 'index'])->name('settings.index');
     Route::put('/settings', [\App\Http\Controllers\SettingsController::class, 'update'])->name('settings.update');

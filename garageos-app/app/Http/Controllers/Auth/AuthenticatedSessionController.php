@@ -38,7 +38,7 @@ class AuthenticatedSessionController extends Controller
             return to_route('client-portal.index');
         }
 
-        return redirect()->intended('/');
+        return redirect()->intended(route('dashboard'));
     }
 
     public function destroy(Request $request): RedirectResponse

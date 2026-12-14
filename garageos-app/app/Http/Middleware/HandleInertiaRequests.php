@@ -45,8 +45,10 @@ class HandleInertiaRequests extends Middleware
             ],
             'auth' => [
                 'user' => $user ? $user->only(['id', 'name', 'email', 'role', 'status', 'organization_id']) : null,
-                'organization' => $user?->organization ? $user->organization->only(['id', 'name', 'slug', 'timezone', 'currency']) : null,
+                'organization' => $user?->organization ? $user->organization->only(['id', 'name', 'slug', 'timezone', 'currency', 'demo_expires_at']) : null,
             ],
+            'branches' => $request->attributes->get('branchOptions', []),
+            'activeBranch' => $request->attributes->get('activeBranch')?->only(['id', 'name', 'is_default']),
         ];
     }
 }

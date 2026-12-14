@@ -101,6 +101,29 @@ class OrderDetailAccessTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_order_creation_and_stage_changes_follow_staff_roles_and_assignment(): void
+    {
+        [$organization, $owner, $mechanic, $order] = $this->createOrderFixture();
+        $manager = User::factory()->create(['organization_id' => $organization->id, 'role' => 'manager']);
+        $otherMechanic = User::factory()->create(['organization_id' => $organization->id, 'role' => 'mechanic']);
+        $payload = ['client_id' => $order->client_id, 'car_id' => $order->car_id];
+
+        $this->actingAs($owner)->post('/orders', $payload)
+            ->assertRedirect(route('orders.show', Order::where('created_by', $owner->id)->firstOrFail()));
+        $this->actingAs($manager)->post('/orders', $payload)
+            ->assertRedirect(route('orders.show', Order::where('created_by', $manager->id)->firstOrFail()));
+        $this->actingAs($mechanic)->post('/orders', $payload)->assertForbidden();
+        $this->assertDatabaseCount('orders', 3);
+
+        $this->actingAs($mechanic)->post("/orders/{$order->id}/status", ['status' => 'accepted'])
+            ->assertRedirect(route('orders.show', $order));
+        $this->assertSame('accepted', $order->refresh()->status->slug);
+
+        $this->actingAs($otherMechanic)->post("/orders/{$order->id}/status", ['status' => 'diagnostics'])
+            ->assertForbidden();
+        $this->assertSame('accepted', $order->refresh()->status->slug);
+    }
+
     public function test_owner_can_assign_only_an_active_mechanic_from_the_same_organization(): void
     {
         [$organization, $owner, , $order] = $this->createOrderFixture();

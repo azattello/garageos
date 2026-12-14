@@ -42,7 +42,7 @@ class NotificationAndSettingsTest extends TestCase
                 'timezone' => 'Asia/Almaty',
                 'currency' => 'KZT',
             ])
-            ->assertRedirect('/');
+            ->assertRedirect('/dashboard');
 
         $this->assertDatabaseHas('organizations', [
             'id' => $organization->id,

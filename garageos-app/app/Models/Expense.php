@@ -5,12 +5,14 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use App\Models\Concerns\BelongsToBranch;
 
 class Expense extends Model
 {
     use SoftDeletes;
+    use BelongsToBranch;
 
-    protected $fillable = ['organization_id', 'category_id', 'amount', 'description', 'expense_date', 'created_by'];
+    protected $fillable = ['organization_id', 'branch_id', 'category_id', 'amount', 'description', 'expense_date', 'created_by'];
 
     protected function casts(): array
     {

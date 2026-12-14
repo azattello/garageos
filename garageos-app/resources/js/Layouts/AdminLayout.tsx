@@ -16,6 +16,7 @@ import {
     X,
 } from 'lucide-react';
 import { useState, type PropsWithChildren } from 'react';
+import ThemeToggle from '../components/ThemeToggle';
 
 const navigation = [
     {
@@ -81,6 +82,7 @@ export default function AdminLayout({ children, title }: PropsWithChildren<{ tit
                 <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-[var(--garage-border)] bg-[var(--garage-background)]/95 px-4 backdrop-blur sm:px-6">
                     <button aria-label="Открыть навигацию" className="grid size-9 place-items-center border border-[var(--garage-border)] text-[var(--garage-text-secondary)] lg:hidden" onClick={() => setMobileOpen(true)} type="button"><Menu size={17} /></button>
                     <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{title}</p></div>
+                    <ThemeToggle />
                     <span className="hidden items-center gap-2 border border-[var(--garage-border)] px-2.5 py-1 text-[10px] text-[var(--garage-text-muted)] sm:inline-flex"><span className="size-1.5 rounded-full bg-[var(--garage-success)]" />Платформа работает</span>
                 </header>
                 <main className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8">{children}</main>

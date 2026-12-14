@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\Schema;
 
 class Organization extends Model
 {
@@ -19,7 +20,32 @@ class Organization extends Model
         'timezone',
         'currency',
         'status',
+        'demo_expires_at',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'demo_expires_at' => 'datetime',
+        ];
+    }
+
+    protected static function booted(): void
+    {
+        static::created(function (Organization $organization): void {
+            if (Schema::hasTable('branches')) {
+                $organization->branches()->firstOrCreate(
+                    ['is_default' => true],
+                    ['name' => 'Основной филиал', 'phone' => $organization->phone, 'active' => true],
+                );
+            }
+        });
+    }
+
+    public function isDemo(): bool
+    {
+        return $this->demo_expires_at !== null;
+    }
 
     public function users(): HasMany
     {
@@ -34,6 +60,11 @@ class Organization extends Model
     public function subscription(): HasOne
     {
         return $this->hasOne(Subscription::class);
+    }
+
+    public function branches(): HasMany
+    {
+        return $this->hasMany(Branch::class);
     }
 
     public function subscriptionChangeRequests(): HasMany

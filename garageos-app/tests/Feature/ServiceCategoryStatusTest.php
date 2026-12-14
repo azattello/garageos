@@ -26,7 +26,7 @@ class ServiceCategoryStatusTest extends TestCase
             'password_confirmation' => 'Password123!',
         ]);
 
-        $response->assertRedirect('/');
+        $response->assertRedirect('/dashboard');
         $organization = Organization::firstOrFail();
         $this->assertSame(8, ServiceCategory::where('organization_id', $organization->id)->count());
         $this->assertSame(5, AppointmentStatus::where('organization_id', $organization->id)->count());

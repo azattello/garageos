@@ -23,6 +23,6 @@ class RegisterOrganizationController
         Auth::login($owner);
         $request->session()->regenerate();
 
-        return redirect('/');
+        return to_route('dashboard');
     }
 }

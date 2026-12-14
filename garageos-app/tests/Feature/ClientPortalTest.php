@@ -183,7 +183,10 @@ class ClientPortalTest extends TestCase
         $portalUser = User::factory()->create(['organization_id' => $organization->id, 'role' => 'client']);
         $client->portalUsers()->attach($portalUser->id, ['organization_id' => $organization->id]);
 
-        $this->actingAs($portalUser)->get('/')->assertForbidden();
+        $this->actingAs($portalUser)->get('/')->assertOk()->assertInertia(fn ($page) => $page
+            ->component('Landing/Index')
+            ->where('workspaceUrl', route('client-portal.index')));
+        $this->actingAs($portalUser)->get('/dashboard')->assertForbidden();
         $this->actingAs($portalUser)->get('/clients')->assertForbidden();
         $this->actingAs($portalUser)->get('/orders')->assertForbidden();
         $this->actingAs($portalUser)->get('/admin')->assertForbidden();

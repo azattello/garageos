@@ -34,7 +34,7 @@ type Props = {
     periodTotal: number;
     clients: Client[];
     services: { id: number; name: string; duration_minutes: number }[];
-    mechanics: { id: number; name: string }[];
+    mechanics: { id: number; name: string; label: string }[];
     appointmentStatuses: { id: number; name: string; slug: string }[];
     view?: 'day' | 'week' | 'month';
     date?: string;
@@ -208,11 +208,12 @@ export default function Index({
     };
 
     const canAdvanceFromStep = () => {
-        if (wizardStep === 1) return selectedClientId !== null;
+        if (wizardStep === 1) return selectedClientIdState !== null;
         if (wizardStep === 2)
             return (
-                selectedCarId !== null ||
-                (selectedClient?.cars.length ?? 0) === 0
+                selectedCarId !== null &&
+                (selectedClient?.cars.some((car) => car.id === selectedCarId) ??
+                    false)
             );
         if (wizardStep === 3) return selectedServiceId !== null;
         return true;
@@ -306,7 +307,7 @@ export default function Index({
                     detail="подтверждения"
                 />
                 <SummaryCard
-                    title="Мастера"
+                    title="Сотрудники"
                     value={String(mechanics.length)}
                     detail="доступно"
                 />
@@ -399,8 +400,8 @@ export default function Index({
 
             {wizardOpen && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4">
-                    <div className="w-full max-w-2xl rounded-[14px] border border-[var(--garage-border)] bg-[var(--garage-surface)] shadow-2xl shadow-black/25">
-                        <div className="flex items-center justify-between border-b border-[var(--garage-border-subtle)] px-4 py-3">
+                    <div className="flex max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-[14px] border border-[var(--garage-border)] bg-[var(--garage-surface)] shadow-2xl shadow-black/25">
+                        <div className="flex shrink-0 items-center justify-between border-b border-[var(--garage-border-subtle)] px-4 py-3">
                             <div>
                                 <p className="text-[11px] uppercase tracking-[0.14em] text-[var(--garage-text-muted)]">
                                     Создание заявки
@@ -419,7 +420,7 @@ export default function Index({
                             </button>
                         </div>
 
-                        <div className="px-4 py-4">
+                        <div className="min-h-0 overflow-y-auto overscroll-contain px-4 py-4">
                             <div className="mb-5 flex items-center gap-2">
                                 {[1, 2, 3, 4].map((step) => (
                                     <div
@@ -538,30 +539,11 @@ export default function Index({
                                                     </p>
                                                 </div>
                                                 <div className="space-y-2">
-                                                    {(selectedClient.cars.length
-                                                        ? selectedClient.cars
-                                                        : [
-                                                              {
-                                                                  id: 0,
-                                                                  make: 'Новый',
-                                                                  model: 'автомобиль',
-                                                                  plate_number:
-                                                                      '',
-                                                              },
-                                                          ]
-                                                    ).map((car) => (
+                                                    {selectedClient.cars.map((car) => (
                                                         <button
                                                             className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left transition-colors ${selectedCarId === car.id ? 'border-[var(--garage-accent)] bg-[rgba(184,255,61,0.08)]' : 'border-[var(--garage-border)] bg-[var(--garage-surface-secondary)] hover:border-[var(--garage-text-muted)]'}`}
-                                                            key={
-                                                                car.id ||
-                                                                'new-car'
-                                                            }
-                                                            onClick={() =>
-                                                                setSelectedCarId(
-                                                                    car.id ||
-                                                                        null,
-                                                                )
-                                                            }
+                                                            key={car.id}
+                                                            onClick={() => setSelectedCarId(car.id)}
                                                             type="button"
                                                         >
                                                             <span>
@@ -583,6 +565,9 @@ export default function Index({
                                                 {!selectedClient.cars
                                                     .length && (
                                                     <div className="space-y-2">
+                                                        <p className="rounded-md border border-dashed border-[var(--garage-border)] p-3 text-xs text-[var(--garage-text-muted)]">
+                                                            Чтобы продолжить, добавьте автомобиль этому клиенту.
+                                                        </p>
                                                         <button className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--garage-accent)]" onClick={() => setQuickCarOpen((open) => !open)} type="button"><Plus size={13} />{quickCarOpen ? 'Скрыть форму' : 'Добавить автомобиль клиенту'}</button>
                                                         {quickCarOpen && <div className="grid gap-2 rounded-md border border-[var(--garage-border)] bg-[var(--garage-surface-secondary)] p-3 sm:grid-cols-2">
                                                             <input aria-label="Марка автомобиля" className="h-9 rounded-md border border-[var(--garage-border)] bg-[var(--garage-surface)] px-3 text-xs" onChange={(event) => setQuickCarMake(event.target.value)} placeholder="Марка" value={quickCarMake} />
@@ -716,7 +701,7 @@ export default function Index({
                                                     {availability === 'error' && <p aria-live="polite" className="text-xs text-[var(--garage-warning)]">Не удалось проверить график. Сервер всё равно проверит конфликт при сохранении.</p>}
 
                                                     <SelectFieldCompact
-                                                        label="Мастер"
+                                                        label="Мастер · необязательно"
                                                         value={String(
                                                             selectedMechanicId ??
                                                                 '',
@@ -735,10 +720,15 @@ export default function Index({
                                                                 value: String(
                                                                     mechanic.id,
                                                                 ),
-                                                                label: mechanic.name,
+                                                                label: mechanic.label,
                                                             }),
                                                         )}
                                                     />
+                                                    {!mechanics.length && (
+                                                        <p className="text-[11px] text-[var(--garage-text-muted)]">
+                                                            Активных мастеров пока нет. Заявку можно создать без назначения и выбрать мастера позже.
+                                                        </p>
+                                                    )}
 
                                                     <input
                                                         type="hidden"
@@ -803,23 +793,20 @@ export default function Index({
                                                 </div>
                                             )}
 
-                                        <div className="flex justify-end gap-2 pt-2">
-                                            <button
-                                                className="h-9 rounded-md border border-[var(--garage-border)] px-3 text-xs text-[var(--garage-text-secondary)]"
-                                                onClick={() =>
-                                                    setWizardStep((current) =>
-                                                        Math.max(
-                                                            1,
-                                                            current - 1,
-                                                        ),
-                                                    )
-                                                }
-                                                type="button"
-                                                disabled={wizardStep === 1}
-                                            >
-                                                Назад
-                                            </button>
-                                            {wizardStep < 4 ? (
+                                        {wizardStep < 4 && (
+                                            <div className="flex justify-end gap-2 pt-2">
+                                                <button
+                                                    className="h-9 rounded-md border border-[var(--garage-border)] px-3 text-xs text-[var(--garage-text-secondary)]"
+                                                    onClick={() =>
+                                                        setWizardStep((current) =>
+                                                            Math.max(1, current - 1),
+                                                        )
+                                                    }
+                                                    type="button"
+                                                    disabled={wizardStep === 1}
+                                                >
+                                                    Назад
+                                                </button>
                                                 <button
                                                     className="h-9 rounded-md bg-[var(--garage-accent)] px-3 text-xs font-semibold text-[var(--garage-background)]"
                                                     onClick={handleNext}
@@ -830,8 +817,8 @@ export default function Index({
                                                 >
                                                     Далее
                                                 </button>
-                                            ) : null}
-                                        </div>
+                                            </div>
+                                        )}
                                     </>
                                 )}
                             </Form>

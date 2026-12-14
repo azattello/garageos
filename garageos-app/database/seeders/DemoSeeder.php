@@ -11,6 +11,8 @@ use App\Models\Organization;
 use App\Models\Service;
 use App\Models\Subscription;
 use App\Models\User;
+use App\Services\Billing\PlanCatalog;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -19,32 +21,46 @@ class DemoSeeder extends Seeder
 {
     public function run(): void
     {
-        Organization::where('slug', 'auto-service-demo')->delete();
+        $existing = Organization::query()->where('slug', 'auto-service-demo')->first();
+        if ($existing) {
+            $userIds = $existing->users()->pluck('id');
+            $existing->delete();
+            User::query()->whereIn('id', $userIds)->delete();
+        }
 
         $organization = Organization::create([
             'name' => 'AutoService Demo',
             'slug' => 'auto-service-demo',
             'phone' => '+7 700 000 00 00',
-            'email' => 'demo@GarageOS.local',
+            'email' => 'demo@demo.invalid',
             'timezone' => 'Asia/Almaty',
             'currency' => 'KZT',
             'status' => 'active',
         ]);
 
+        $this->seedOrganization($organization, now()->addDays(335));
+    }
+
+    public function seedOrganization(Organization $organization, CarbonInterface $expiresAt): User
+    {
+        $plan = app(PlanCatalog::class)->get('business');
+
         Subscription::create([
             'organization_id' => $organization->id,
-            'plan' => 'business',
+            'plan' => $plan['key'],
             'status' => 'active',
-            'max_users' => 10,
-            'starts_at' => now()->subDays(30),
-            'ends_at' => now()->addDays(335),
+            'max_users' => $plan['max_users'] ?? 0,
+            'price_amount' => $plan['price'],
+            'price_currency' => $plan['currency'],
+            'starts_at' => now(),
+            'ends_at' => $expiresAt,
         ]);
 
         $mechanics = collect(['Азамат Нурланов', 'Данияр Сеитов', 'Марат Омаров', 'Илья Волков', 'Руслан Ким', 'Ерлан Ахметов', 'Сергей Ли', 'Тимур Беков'])
             ->map(fn (string $name, int $index) => User::create([
                 'organization_id' => $organization->id,
                 'name' => $name,
-                'email' => 'demo-mechanic-'.($index + 1).'@GarageOS.local',
+                'email' => 'demo-mechanic-'.$organization->id.'-'.($index + 1).'@demo.invalid',
                 'role' => 'mechanic',
                 'status' => 'active',
                 'password' => Hash::make(Str::random(32)),
@@ -91,7 +107,7 @@ class DemoSeeder extends Seeder
                 'organization_id' => $organization->id,
                 'name' => ['Алексей', 'Данияр', 'Марат', 'Айжан', 'Николай'][$index % 5].' '.['Иванов', 'Сериков', 'Омаров', 'Ким', 'Петров'][$index % 5],
                 'phone' => '+7 7'.str_pad((string) (100000000 + $index), 8, '0', STR_PAD_LEFT),
-                'email' => 'demo-client-'.$index.'@GarageOS.local',
+                'email' => 'demo-client-'.$organization->id.'-'.$index.'@demo.invalid',
                 'status' => 'active',
             ]);
             $make = $makes[$index % count($makes)];
@@ -112,7 +128,7 @@ class DemoSeeder extends Seeder
         $owner = User::create([
             'organization_id' => $organization->id,
             'name' => 'Demo Administrator',
-            'email' => 'demo-owner@GarageOS.local',
+            'email' => 'demo-owner-'.$organization->id.'@demo.invalid',
             'role' => 'owner',
             'status' => 'active',
             'password' => Hash::make(Str::random(32)),
@@ -154,5 +170,7 @@ class DemoSeeder extends Seeder
                 'total' => $total,
             ]);
         }
+
+        return $owner;
     }
 }

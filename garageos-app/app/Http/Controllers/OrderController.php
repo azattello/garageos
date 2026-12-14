@@ -38,6 +38,7 @@ class OrderController extends Controller
         $user = $request->user();
         abort_unless($user?->organization_id, 403);
         Gate::forUser($user)->authorize('viewAny', Order::class);
+        $branchId = (int) $request->attributes->get('activeBranch')->id;
         $canManageFinances = in_array($user->role, ['owner', 'manager'], true);
         $requestedClientId = $canManageFinances ? $request->integer('client_id') : 0;
         $requestedCarId = $canManageFinances ? $request->integer('car_id') : 0;
@@ -51,10 +52,10 @@ class OrderController extends Controller
             $selectedCar = null;
         }
         $selectedClientId = $selectedCar?->client_id ?? $requestedClient?->id;
-        $query = Order::where('organization_id', $user->organization_id);
+        $query = Order::where('organization_id', $user->organization_id)->where('branch_id', $branchId);
         if ($user->role === 'mechanic') {
             $query->where('mechanic_id', $user->id)
-                ->select(['id', 'organization_id', 'number', 'client_id', 'car_id', 'mechanic_id', 'status_id', 'opened_at', 'planned_completion_at', 'created_at']);
+                ->select(['id', 'organization_id', 'branch_id', 'number', 'client_id', 'car_id', 'mechanic_id', 'status_id', 'opened_at', 'planned_completion_at', 'created_at']);
         }
 
         return Inertia::render('Orders/List', [
@@ -80,6 +81,7 @@ class OrderController extends Controller
         abort_unless($user?->organization_id, 403);
         abort_unless(in_array($user->role, ['owner', 'manager'], true), 403);
         Gate::forUser($user)->authorize('viewAny', Order::class);
+        $branchId = (int) request()->attributes->get('activeBranch')->id;
 
         $statuses = OrderStatus::where('organization_id', $user->organization_id)->get(['slug', 'name'])->keyBy('slug');
         $fallbackNames = [
@@ -94,6 +96,7 @@ class OrderController extends Controller
             'cancelled' => 'Отменён',
         ];
         $orders = Order::where('organization_id', $user->organization_id)
+            ->where('branch_id', $branchId)
             ->with(['client', 'car', 'status', 'mechanic'])
             ->latest()
             ->get()
@@ -120,6 +123,7 @@ class OrderController extends Controller
     public function show(Order $order, ChangeOrderStatus $changeOrderStatus): Response
     {
         $user = request()->user();
+        $this->ensureCurrentBranch(request(), $order);
         Gate::forUser($user)->authorize('view', $order);
         $canManageFinances = Gate::forUser($user)->allows('manageFinances', $order);
         $order->load([
@@ -193,7 +197,7 @@ class OrderController extends Controller
                 ->orderBy('name')
                 ->get($canManageFinances ? ['id', 'name', 'price'] : ['id', 'name']),
             'parts' => $canManageFinances
-                ? Part::where('organization_id', $order->organization_id)->where('active', true)->whereRaw('(stock - reserved_stock) > 0')->orderBy('name')->select(['id', 'name', 'stock', 'reserved_stock', 'unit', 'sale_price'])->selectRaw('(stock - reserved_stock) as available_stock')->get()
+                ? Part::where('organization_id', $order->organization_id)->where('branch_id', $order->branch_id)->where('active', true)->whereRaw('(stock - reserved_stock) > 0')->orderBy('name')->select(['id', 'name', 'stock', 'reserved_stock', 'unit', 'sale_price'])->selectRaw('(stock - reserved_stock) as available_stock')->get()
                 : [],
             'mechanics' => $canManageFinances
                 ? User::where('organization_id', $order->organization_id)->where('role', 'mechanic')->where('status', 'active')->orderBy('name')->get(['id', 'name'])
@@ -216,12 +220,17 @@ class OrderController extends Controller
     public function store(StoreOrderRequest $request, CreateOrder $createOrder): RedirectResponse
     {
         Gate::forUser($request->user())->authorize('create', Order::class);
-        $order = $createOrder->handle($request->user(), $request->validated());
+        $order = $createOrder->handle(
+            $request->user(),
+            $request->validated(),
+            (int) $request->attributes->get('activeBranch')->id,
+        );
         return to_route('orders.show', $order)->with('success', "Заказ-наряд {$order->number} создан.");
     }
 
     public function addItem(StoreOrderItemRequest $request, Order $order, AddOrderItem $addOrderItem): RedirectResponse
     {
+        $this->ensureCurrentBranch($request, $order);
         Gate::forUser($request->user())->authorize('update', $order);
         $addOrderItem->handle($request->user(), $order, $request->validated());
         return to_route('orders.show', $order)->with('success', 'Работа добавлена в заказ.');
@@ -229,6 +238,7 @@ class OrderController extends Controller
 
     public function assignMechanic(Request $request, Order $order): RedirectResponse
     {
+        $this->ensureCurrentBranch($request, $order);
         Gate::forUser($request->user())->authorize('manageFinances', $order);
         $data = $request->validate(['mechanic_id' => ['nullable', 'integer', 'exists:users,id']]);
         $mechanic = null;
@@ -260,6 +270,7 @@ class OrderController extends Controller
 
     public function changeStatus(ChangeOrderStatusRequest $request, Order $order, ChangeOrderStatus $changeOrderStatus): RedirectResponse
     {
+        $this->ensureCurrentBranch($request, $order);
         Gate::forUser($request->user())->authorize('update', $order);
         $changeOrderStatus->handle(
             $request->user(),
@@ -272,6 +283,7 @@ class OrderController extends Controller
 
     public function registerPayment(StorePaymentRequest $request, Order $order, RegisterPayment $registerPayment): RedirectResponse
     {
+        $this->ensureCurrentBranch($request, $order);
         Gate::forUser($request->user())->authorize('manageFinances', $order);
         $registerPayment->handle($request->user(), $order, $request->validated());
         return to_route('orders.show', $order)->with('success', 'Оплата добавлена.');
@@ -279,6 +291,7 @@ class OrderController extends Controller
 
     public function cancelPayment(Order $order, Payment $payment, RegisterPayment $registerPayment): RedirectResponse
     {
+        $this->ensureCurrentBranch(request(), $order);
         Gate::forUser(request()->user())->authorize('manageFinances', $order);
         abort_unless($payment->order_id === $order->id, 404);
         $registerPayment->cancel(request()->user(), $payment);
@@ -287,6 +300,7 @@ class OrderController extends Controller
 
     public function uploadPhoto(StoreOrderPhotoRequest $request, Order $order, UploadOrderPhoto $uploadOrderPhoto): RedirectResponse
     {
+        $this->ensureCurrentBranch($request, $order);
         Gate::forUser($request->user())->authorize('update', $order);
         $uploadOrderPhoto->handle($request->user(), $order, $request->file('photo'), $request->validated());
         return to_route('orders.show', $order)->with('success', 'Фотография добавлена.');
@@ -294,6 +308,7 @@ class OrderController extends Controller
 
     public function createPublicLink(Order $order, CreatePublicOrderLink $createPublicOrderLink): RedirectResponse
     {
+        $this->ensureCurrentBranch(request(), $order);
         Gate::forUser(request()->user())->authorize('manageFinances', $order);
         $token = $createPublicOrderLink->handle(request()->user(), $order);
         return to_route('orders.show', $order)->with('public_order_url', url('/order/'.$token));
@@ -301,9 +316,18 @@ class OrderController extends Controller
 
     public function revokePublicLinks(Order $order, RevokePublicOrderLinks $revokePublicOrderLinks): RedirectResponse
     {
+        $this->ensureCurrentBranch(request(), $order);
         Gate::forUser(request()->user())->authorize('manageFinances', $order);
         $count = $revokePublicOrderLinks->handle(request()->user(), $order);
 
         return to_route('orders.show', $order)->with('success', $count ? 'Публичные ссылки отозваны.' : 'Активных публичных ссылок нет.');
+    }
+
+    private function ensureCurrentBranch(Request $request, Order $order): void
+    {
+        abort_unless(
+            (int) $order->branch_id === (int) $request->attributes->get('activeBranch')?->id,
+            404,
+        );
     }
 }

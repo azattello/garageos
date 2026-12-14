@@ -21,6 +21,7 @@ class InventoryController extends Controller
         $user = request()->user();
         Gate::forUser($user)->authorize('viewAny', Part::class);
         $organizationId = $user->organization_id;
+        $branchId = (int) request()->attributes->get('activeBranch')->id;
         $search = trim((string) request()->query('q', ''));
         $lowStockOnly = request()->boolean('low_stock');
         $sortable = [
@@ -39,6 +40,7 @@ class InventoryController extends Controller
 
         $parts = Part::query()
             ->where('organization_id', $organizationId)
+            ->where('branch_id', $branchId)
             ->where('active', true)
             ->select('*')
             ->selectRaw('(stock - reserved_stock) as available_stock')
@@ -68,12 +70,13 @@ class InventoryController extends Controller
                 'perPage' => $perPage,
             ],
             'summary' => [
-                'parts' => Part::where('organization_id', $organizationId)->where('active', true)->count(),
-                'lowStock' => Part::where('organization_id', $organizationId)->where('active', true)->whereRaw('(stock - reserved_stock) <= min_stock')->count(),
-                'stockValue' => (int) Part::where('organization_id', $organizationId)->where('active', true)->selectRaw('COALESCE(SUM(stock * cost_price), 0) as value')->value('value'),
+                'parts' => Part::where('organization_id', $organizationId)->where('branch_id', $branchId)->where('active', true)->count(),
+                'lowStock' => Part::where('organization_id', $organizationId)->where('branch_id', $branchId)->where('active', true)->whereRaw('(stock - reserved_stock) <= min_stock')->count(),
+                'stockValue' => (int) Part::where('organization_id', $organizationId)->where('branch_id', $branchId)->where('active', true)->selectRaw('COALESCE(SUM(stock * cost_price), 0) as value')->value('value'),
             ],
             'transactions' => InventoryTransaction::query()
                 ->where('organization_id', $organizationId)
+                ->where('branch_id', $branchId)
                 ->with(['part:id,name,unit', 'user:id,name'])
                 ->latest()
                 ->limit(12)
@@ -101,6 +104,7 @@ class InventoryController extends Controller
         $part = DB::transaction(function () use ($request, $data, $initialStock, $manageInventoryStock): Part {
             $part = Part::create([
                 'organization_id' => $request->user()->organization_id,
+                'branch_id' => (int) $request->attributes->get('activeBranch')->id,
                 'name' => $data['name'],
                 'sku' => $data['sku'] ?? null,
                 'supplier' => $data['supplier'] ?? null,
@@ -127,6 +131,7 @@ class InventoryController extends Controller
     public function moveStock(StoreStockMovementRequest $request, Part $part, ManageInventoryStock $manageInventoryStock): RedirectResponse
     {
         Gate::forUser($request->user())->authorize('update', $part);
+        abort_unless((int) $part->branch_id === (int) $request->attributes->get('activeBranch')->id, 404);
         $data = $request->validated();
         $quantity = (float) $data['quantity'];
         if ($data['type'] !== 'adjustment' && $quantity <= 0) {

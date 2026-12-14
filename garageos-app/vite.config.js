@@ -18,6 +18,8 @@ export default defineConfig({
         }),
         cors: {
             origin: [
+                'http://localhost:8000',
+                'http://127.0.0.1:8000',
                 'http://localhost:8010',
                 'http://127.0.0.1:8010',
                 ...(wifiAddress ? [`http://${wifiAddress}:8010`] : []),

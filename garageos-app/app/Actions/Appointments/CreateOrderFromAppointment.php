@@ -23,7 +23,7 @@ class CreateOrderFromAppointment
             throw ValidationException::withMessages(['appointment' => 'Для этой записи заказ уже создан.']);
         }
         return DB::transaction(function () use ($user, $appointment): Order {
-            $order = $this->createOrder->handle($user, ['client_id' => $appointment->client_id, 'car_id' => $appointment->car_id, 'mechanic_id' => $appointment->mechanic_id, 'planned_completion_at' => $appointment->end_at]);
+            $order = $this->createOrder->handle($user, ['client_id' => $appointment->client_id, 'car_id' => $appointment->car_id, 'mechanic_id' => $appointment->mechanic_id, 'planned_completion_at' => $appointment->end_at], $appointment->branch_id);
             $this->addOrderItem->handle($user, $order, ['service_id' => $appointment->service_id, 'quantity' => 1]);
             $appointment->update(['order_id' => $order->id, 'status' => 'arrived']);
             Activity::record('appointment.order_created', $appointment, $user, ['order_id' => $order->id]);

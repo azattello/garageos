@@ -23,7 +23,7 @@ class RegistrationTest extends TestCase
             'password_confirmation' => 'password',
         ]);
 
-        $response->assertRedirect('/');
+        $response->assertRedirect('/dashboard');
         $this->assertAuthenticatedAs(User::first());
         $this->assertDatabaseHas('organizations', [
             'name' => 'АвтоМастер',
@@ -32,7 +32,14 @@ class RegistrationTest extends TestCase
         $this->assertDatabaseHas('subscriptions', [
             'plan' => 'start',
             'status' => 'trialing',
-            'max_users' => 3,
+            'max_users' => 0,
+            'price_amount' => 14990,
+            'price_currency' => 'KZT',
+        ]);
+        $this->assertDatabaseHas('branches', [
+            'organization_id' => Organization::firstOrFail()->id,
+            'name' => 'Основной филиал',
+            'is_default' => true,
         ]);
         $this->assertSame(1, Organization::count());
         $this->assertSame(1, Subscription::count());

@@ -33,6 +33,7 @@ class SearchController extends Controller
                 ->limit(10)
                 ->get(['id', 'make', 'model', 'plate_number', 'vin']),
             'orders' => $query === '' ? [] : Order::where('organization_id', $organizationId)
+                ->where('branch_id', (int) $request->attributes->get('activeBranch')->id)
                 ->when($isMechanic, fn ($builder) => $builder->where('mechanic_id', $user->id))
                 ->where('number', 'like', $like)
                 ->with('status')

@@ -27,8 +27,9 @@ class SaasMetrics
 		$monthStart = $now->copy()->startOfMonth();
 		$yearStart = $now->copy()->startOfYear();
 		$activeSubscriptionsByPlan = $this->activeSubscriptionCounts($now);
+		$activeSubscriptionAmountsByPlan = $this->activeSubscriptionAmounts($now);
 		$payingOrganizations = (int) $activeSubscriptionsByPlan->sum();
-		$mrr = (int) collect($plans->all())->sum(fn (array $plan) => $activeSubscriptionsByPlan->get($plan['key'], 0) * $plan['price']);
+		$mrr = (int) $activeSubscriptionAmountsByPlan->sum();
 		$revenueMonth = $this->revenueTotal($monthStart, $now);
 		$expensesMonth = (int) SaasExpense::query()->whereDate('expense_date', '>=', $monthStart->toDateString())->whereDate('expense_date', '<=', $now->toDateString())->sum('amount');
 		$revenueYear = $this->revenueTotal($yearStart, $now);
@@ -48,6 +49,7 @@ class SaasMetrics
 				'archivedOrganizations' => Organization::where('status', 'archived')->count(),
 				'activeSubscriptions' => $payingOrganizations,
 				'trialingSubscriptions' => Subscription::where('status', 'trialing')->count(),
+				'pendingPaymentSubscriptions' => Subscription::where('status', 'pending_payment')->count(),
 				'expiredSubscriptions' => Subscription::where('status', 'expired')->count(),
 				'suspendedSubscriptions' => Subscription::where('status', 'suspended')->count(),
 				'cancelledSubscriptions' => Subscription::where('status', 'cancelled')->count(),
@@ -69,7 +71,7 @@ class SaasMetrics
 			'planDistribution' => collect($plans->all())->map(fn (array $plan) => [
 				'name' => $plan['name'],
 				'count' => (int) $activeSubscriptionsByPlan->get($plan['key'], 0),
-				'mrr' => (int) $activeSubscriptionsByPlan->get($plan['key'], 0) * $plan['price'],
+				'mrr' => (int) $activeSubscriptionAmountsByPlan->get($plan['key'], 0),
 			])->values(),
 			'trend' => $trend,
 			'recentOrganizations' => Organization::query()->with(['owner:id,organization_id,name,email', 'subscription:id,organization_id,plan,status'])
@@ -92,8 +94,9 @@ class SaasMetrics
 	{
 		$mode = $period === 'year' || $start->diffInDays($end) > 90 ? 'month' : 'day';
 		$activeSubscriptionsByPlan = $this->activeSubscriptionCounts(now());
+		$activeSubscriptionAmountsByPlan = $this->activeSubscriptionAmounts(now());
 		$payingOrganizations = (int) $activeSubscriptionsByPlan->sum();
-		$mrr = (int) collect($plans->all())->sum(fn (array $plan) => $activeSubscriptionsByPlan->get($plan['key'], 0) * $plan['price']);
+		$mrr = (int) $activeSubscriptionAmountsByPlan->sum();
 		$series = $this->series($start, $end, $mode);
 		$revenue = $this->revenueTotal($start, $end);
 		$expenses = (int) SaasExpense::query()->whereDate('expense_date', '>=', $start->toDateString())->whereDate('expense_date', '<=', $end->toDateString())->sum('amount');
@@ -128,6 +131,7 @@ class SaasMetrics
 			'trend' => $series,
 			'planDistribution' => collect($plans->all())->map(fn (array $plan) => [
 				'name' => $plan['name'], 'value' => (int) $activeSubscriptionsByPlan->get($plan['key'], 0),
+				'mrr' => (int) $activeSubscriptionAmountsByPlan->get($plan['key'], 0),
 			])->values(),
 			'revenueByPlan' => $revenueByPlan,
 			'usage' => [
@@ -166,6 +170,19 @@ class SaasMetrics
 			->groupBy('plan')
 			->pluck('count', 'plan')
 			->map(fn ($count) => (int) $count);
+	}
+
+	private function activeSubscriptionAmounts(Carbon $now): Collection
+	{
+		return Subscription::query()
+			->where('status', 'active')
+			->where('ends_at', '>', $now)
+			->whereHas('saasPayments', fn (Builder $payment) => $payment->where('status', 'paid'))
+			->select('plan')
+			->selectRaw('SUM(price_amount) as amount')
+			->groupBy('plan')
+			->pluck('amount', 'plan')
+			->map(fn ($amount) => (int) $amount);
 	}
 
 	private function series(Carbon $start, Carbon $end, string $mode): Collection

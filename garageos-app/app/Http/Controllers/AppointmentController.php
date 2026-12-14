@@ -14,6 +14,8 @@ use Inertia\Response;
 use App\Actions\Appointments\CreateOrderFromAppointment;
 use Illuminate\Support\Carbon;
 use App\Models\AppointmentStatus;
+use App\Models\Organization;
+use App\Models\User;
 use App\Http\Requests\UpdateAppointmentRequest;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
@@ -31,7 +33,11 @@ class AppointmentController extends Controller
         $view = $request->string('view', 'day')->toString();
         $view = in_array($view, ['day', 'week', 'month'], true) ? $view : 'day';
         $date = Carbon::parse($request->string('date', now()->toDateString())->toString());
-        $query = Appointment::where('organization_id', $user->organization_id)->with(['client', 'car', 'service', 'mechanic'])->orderBy('start_at');
+        $branchId = (int) $request->attributes->get('activeBranch')->id;
+        $query = Appointment::where('organization_id', $user->organization_id)
+            ->where('branch_id', $branchId)
+            ->with(['client', 'car', 'service', 'mechanic'])
+            ->orderBy('start_at');
         if ($view === 'week') {
             $query->whereBetween('start_at', [$date->copy()->startOfWeek(), $date->copy()->endOfWeek()]);
         } elseif ($view === 'month') {
@@ -90,14 +96,18 @@ class AppointmentController extends Controller
             'clients' => Client::where('organization_id', $user->organization_id)->with(['cars' => fn ($query) => $query->where('active', true)])->orderBy('name')->get(),
             'services' => Service::where('organization_id', $user->organization_id)->where('active', true)->with('category')->orderBy('name')->get(),
             'appointmentStatuses' => AppointmentStatus::where('organization_id', $user->organization_id)->orderBy('sort_order')->get(),
-            'mechanics' => $user->organization->users()->whereIn('role', ['owner', 'manager', 'mechanic'])->where('status', 'active')->orderBy('name')->get(['id', 'name', 'role']),
+            'mechanics' => $this->availableMechanics($user->organization),
         ]);
     }
 
     public function store(StoreAppointmentRequest $request, CreateAppointment $createAppointment): RedirectResponse
     {
         Gate::forUser($request->user())->authorize('create', Appointment::class);
-        $createAppointment->handle($request->user(), $request->validated());
+        $createAppointment->handle(
+            $request->user(),
+            $request->validated(),
+            (int) $request->attributes->get('activeBranch')->id,
+        );
         return to_route('appointments.index')->with('success', 'Запись создана.');
     }
 
@@ -133,6 +143,7 @@ class AppointmentController extends Controller
     public function edit(Appointment $appointment): Response
     {
         $user = request()->user();
+        $this->ensureCurrentBranch($appointment);
         abort_unless($appointment->organization_id === $user->organization_id, 404);
         Gate::forUser($user)->authorize('view', $appointment);
 
@@ -141,12 +152,13 @@ class AppointmentController extends Controller
             'clients' => Client::where('organization_id', $user->organization_id)->with(['cars' => fn ($query) => $query->where('active', true)])->orderBy('name')->get(),
             'services' => Service::where('organization_id', $user->organization_id)->where('active', true)->orderBy('name')->get(),
             'appointmentStatuses' => AppointmentStatus::where('organization_id', $user->organization_id)->orderBy('sort_order')->get(),
-            'mechanics' => $user->organization->users()->whereIn('role', ['owner', 'manager', 'mechanic'])->where('status', 'active')->orderBy('name')->get(['id', 'name', 'role']),
+            'mechanics' => $this->availableMechanics($user->organization),
         ]);
     }
 
     public function createOrder(\App\Models\Appointment $appointment, CreateOrderFromAppointment $createOrderFromAppointment): RedirectResponse
     {
+        $this->ensureCurrentBranch($appointment);
         $order = $createOrderFromAppointment->handle(request()->user(), $appointment);
         return to_route('orders.show', $order)->with('success', "Заказ-наряд {$order->number} создан из записи.");
     }
@@ -154,6 +166,7 @@ class AppointmentController extends Controller
     public function update(UpdateAppointmentRequest $request, Appointment $appointment): RedirectResponse
     {
         $user = $request->user();
+        $this->ensureCurrentBranch($appointment);
         abort_unless($appointment->organization_id === $user->organization_id, 404);
         Gate::forUser($user)->authorize('update', $appointment);
         $organization = $user->organization;
@@ -184,11 +197,42 @@ class AppointmentController extends Controller
 
     public function cancel(Appointment $appointment): RedirectResponse
     {
+        $this->ensureCurrentBranch($appointment);
         Gate::forUser(request()->user())->authorize('delete', $appointment);
         $status = request()->user()->organization->appointmentStatuses()->where('slug', 'cancelled')->first();
         $previousStatus = $appointment->status;
         $appointment->update(['status' => 'cancelled', 'status_id' => $status?->id]);
         Activity::record('appointment.cancelled', $appointment, request()->user(), ['from_status' => $previousStatus, 'to_status' => 'cancelled']);
         return back()->with('success', 'Запись отменена.');
+    }
+
+    private function ensureCurrentBranch(Appointment $appointment): void
+    {
+        abort_unless(
+            (int) $appointment->branch_id === (int) request()->attributes->get('activeBranch')?->id,
+            404,
+        );
+    }
+
+    private function availableMechanics(Organization $organization): \Illuminate\Support\Collection
+    {
+        $users = $organization->users()
+            ->whereIn('role', ['owner', 'manager', 'mechanic'])
+            ->where('status', 'active')
+            ->orderBy('name')
+            ->orderBy('id')
+            ->get(['id', 'name', 'role', 'email']);
+        $duplicateNamesByRole = $users->countBy(fn (User $user) => $user->name.'|'.$user->role);
+
+        return $users->map(fn (User $user) => [
+            'id' => $user->id,
+            'name' => $user->name,
+            'label' => $user->name.' · '.match ($user->role) {
+                    'owner' => 'Владелец',
+                    'manager' => 'Менеджер',
+                    default => 'Механик',
+                }.($duplicateNamesByRole->get($user->name.'|'.$user->role, 0) > 1 ? ' · '.$user->email : ''),
+        ])
+            ->values();
     }
 }

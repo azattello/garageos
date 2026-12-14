@@ -10,6 +10,7 @@ use Illuminate\Support\Str;
 use App\Models\AppointmentStatus;
 use App\Models\ServiceCategory;
 use App\Support\Activity;
+use App\Services\Billing\PlanCatalog;
 
 class RegisterOrganization
 {
@@ -38,7 +39,9 @@ class RegisterOrganization
             $organization->subscription()->create([
                 'plan' => 'start',
                 'status' => 'trialing',
-                'max_users' => 3,
+                'max_users' => app(PlanCatalog::class)->get('start')['max_users'] ?? 0,
+                'price_amount' => app(PlanCatalog::class)->get('start')['price'],
+                'price_currency' => app(PlanCatalog::class)->get('start')['currency'],
                 'trial_ends_at' => now()->addDays(14),
                 'starts_at' => now(),
             ]);

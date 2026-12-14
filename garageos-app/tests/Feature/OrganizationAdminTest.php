@@ -35,7 +35,8 @@ class OrganizationAdminTest extends TestCase
         $subscription = $organization->subscription()->firstOrFail();
         $this->assertSame('north@example.test', $owner->email);
         $this->assertSame('business', $subscription->plan);
-        $this->assertSame(10, $subscription->max_users);
+        $this->assertSame(0, $subscription->max_users);
+        $this->assertSame(19900, $subscription->price_amount);
         $this->assertSame('trialing', $subscription->status);
         $this->assertTrue($subscription->trial_ends_at->isFuture());
         $this->assertSame(8, $organization->serviceCategories()->count());
@@ -58,6 +59,39 @@ class OrganizationAdminTest extends TestCase
                 ->where('organizations.total', 1)
                 ->where('organizations.data.0.name', 'Active North')
                 ->where('organizations.data.0.counts.users', 0));
+    }
+
+    public function test_zero_trial_days_creates_an_inactive_until_paid_subscription(): void
+    {
+        Notification::fake();
+        $admin = User::factory()->create(['organization_id' => null, 'role' => 'platform_admin']);
+
+        $this->actingAs($admin)->post('/admin/organizations', [
+            'name' => 'Prepaid Service',
+            'owner_name' => 'Prepaid Owner',
+            'owner_email' => 'prepaid@example.test',
+            'plan' => 'start',
+            'trial_days' => 0,
+            'status' => 'active',
+        ])->assertRedirect();
+
+        $organization = Organization::where('name', 'Prepaid Service')->firstOrFail();
+        $subscription = $organization->subscription()->firstOrFail();
+        $this->assertSame('pending_payment', $subscription->status);
+        $this->assertNull($subscription->trial_ends_at);
+        $this->assertNull($subscription->starts_at);
+
+        $owner = $organization->owner()->firstOrFail();
+        $this->actingAs($owner)->get('/clients')->assertRedirect('/subscription');
+        $this->actingAs($owner)->get('/subscription')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Subscription/Unavailable')
+                ->where('paymentRequired', 'Тариф назначен. Доступ откроется после регистрации и подтверждения оплаты администратором.'));
+
+        $staff = User::factory()->create(['organization_id' => $organization->id, 'role' => 'mechanic']);
+        $this->actingAs($staff)->get('/clients')->assertRedirect('/subscription');
+        $this->actingAs($staff)->get('/subscription')->assertOk();
     }
 
     public function test_tenant_owner_cannot_create_platform_organization(): void

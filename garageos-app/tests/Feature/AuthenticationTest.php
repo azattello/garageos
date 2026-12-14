@@ -14,7 +14,7 @@ class AuthenticationTest extends TestCase
 
     public function test_guest_is_redirected_to_named_login_from_application_routes(): void
     {
-        foreach (['/clients', '/services', '/appointments', '/orders'] as $path) {
+        foreach (['/dashboard', '/clients', '/services', '/appointments', '/orders'] as $path) {
             $this->get($path)->assertRedirect('/login');
         }
 
@@ -33,7 +33,7 @@ class AuthenticationTest extends TestCase
             'status' => 'active',
         ]);
 
-        $this->post('/login', ['email' => $user->email, 'password' => 'password'])->assertRedirect('/');
+        $this->post('/login', ['email' => $user->email, 'password' => 'password'])->assertRedirect('/dashboard');
         $this->assertAuthenticatedAs($user);
         $this->post('/logout')->assertRedirect('/login');
         $this->assertGuest();
@@ -50,7 +50,7 @@ class AuthenticationTest extends TestCase
             'status' => 'active',
         ]);
 
-        $this->post('/login', ['email' => 'OWNER@EXAMPLE.TEST', 'password' => 'password'])->assertRedirect('/');
+        $this->post('/login', ['email' => 'OWNER@EXAMPLE.TEST', 'password' => 'password'])->assertRedirect('/dashboard');
         $this->assertAuthenticatedAs($user);
     }
 
@@ -106,7 +106,7 @@ class AuthenticationTest extends TestCase
 
         $this->post('/login', ['email' => $user->email, 'password' => 'password']);
 
-        $response = $this->get('/');
+        $response = $this->get('/dashboard');
 
         $response->assertOk();
         $response->assertSee('Garage A');

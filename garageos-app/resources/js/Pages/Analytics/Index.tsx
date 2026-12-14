@@ -41,7 +41,7 @@ export default function Index({ period, periodOptions, metrics, trend, statuses,
                 </div>
             </div>
 
-            <section className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
+            <section className="mt-6 grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
                 <MetricCard label="Получено" value={money(metrics.revenue)} caption={`${changeLabel(metrics.revenueChange)} к предыдущему периоду`} icon={CreditCard} change={metrics.revenueChange} />
                 <MetricCard label="Расходы" value={money(metrics.expenses)} caption={`${changeLabel(metrics.expensesChange)} к предыдущему периоду`} icon={CreditCard} change={metrics.expensesChange} warning={metrics.expenses > 0} />
                 <MetricCard label="Операционный итог" value={money(metrics.operatingResult)} caption={`${changeLabel(metrics.operatingResultChange)} к предыдущему периоду`} icon={BarChart3} change={metrics.operatingResultChange} warning={metrics.operatingResult < 0} />
@@ -50,7 +50,7 @@ export default function Index({ period, periodOptions, metrics, trend, statuses,
                 <MetricCard label="Долг клиентов" value={money(metrics.debt)} caption={`${metrics.activeOrders} активных заказов`} icon={AlertTriangle} warning={metrics.debt > 0} />
             </section>
 
-            <section className="mt-4 overflow-hidden rounded-[10px] border border-[var(--garage-border)] bg-[var(--garage-surface)]">
+            <section className="mt-4 min-w-0 overflow-hidden rounded-[10px] border border-[var(--garage-border)] bg-[var(--garage-surface)]">
                 <div className="flex flex-col justify-between gap-2 border-b border-[var(--garage-border-subtle)] px-4 py-3.5 sm:flex-row sm:items-center">
                     <div>
                         <h2 className="text-sm font-semibold">Поступления и расходы</h2>
@@ -62,7 +62,7 @@ export default function Index({ period, periodOptions, metrics, trend, statuses,
                         {metrics.overdueOrders > 0 && <span className="inline-flex items-center gap-1.5 text-[var(--garage-warning)]"><AlertTriangle size={14} />{metrics.overdueOrders} просроченных</span>}
                     </div>
                 </div>
-                <div className="px-4 pb-4 pt-3">
+                <div className="min-w-0 px-4 pb-4 pt-3">
                     <BarChart className="w-full" data={trend} xDataKey="label" aspectRatio="3 / 1">
                         <Grid horizontal />
                         <Bar dataKey="revenue" fill={chartCssVars.linePrimary} />
@@ -74,15 +74,15 @@ export default function Index({ period, periodOptions, metrics, trend, statuses,
                 </div>
             </section>
 
-            <section className="mt-4 grid gap-4 xl:grid-cols-[1.1fr_0.9fr]">
-                <article className="rounded-[10px] border border-[var(--garage-border)] bg-[var(--garage-surface)]">
+            <section className="mt-4 grid min-w-0 gap-4 xl:grid-cols-[1.1fr_0.9fr]">
+                <article className="min-w-0 rounded-[10px] border border-[var(--garage-border)] bg-[var(--garage-surface)]">
                     <div className="flex items-center justify-between border-b border-[var(--garage-border-subtle)] px-4 py-3.5">
-                        <div><h2 className="text-sm font-semibold">Услуги по выручке</h2><p className="mt-1 text-xs text-[var(--garage-text-muted)]">Позиции заказов за {periodLabel.toLocaleLowerCase('ru')}</p></div>
+                        <div className="min-w-0"><h2 className="break-words text-sm font-semibold">Услуги по выручке</h2><p className="mt-1 break-words text-xs text-[var(--garage-text-muted)]">Позиции заказов за {periodLabel.toLocaleLowerCase('ru')}</p></div>
                         <Wrench className="text-[var(--garage-text-muted)]" size={16} />
                     </div>
                     {topServices.length ? (
-                        <div className="p-3">
-                            <BarChart className="w-full" data={topServices} xDataKey="name" orientation="horizontal" aspectRatio="2 / 1">
+                        <div className="min-w-0 p-3">
+                            <BarChart className="w-full" data={topServices} xDataKey="name" orientation="horizontal" aspectRatio="2 / 1" margin={{ left: 80, right: 12 }}>
                                 <Grid vertical />
                                 <Bar dataKey="revenue" fill={chartCssVars.linePrimary} />
                                 <BarYAxis maxLabels={5} />
@@ -92,13 +92,13 @@ export default function Index({ period, periodOptions, metrics, trend, statuses,
                     ) : <EmptyPanel text="В выбранном периоде пока нет выполненных работ." />}
                 </article>
 
-                <article className="rounded-[10px] border border-[var(--garage-border)] bg-[var(--garage-surface)]">
+                <article className="min-w-0 rounded-[10px] border border-[var(--garage-border)] bg-[var(--garage-surface)]">
                     <div className="flex items-center justify-between border-b border-[var(--garage-border-subtle)] px-4 py-3.5">
-                        <div><h2 className="text-sm font-semibold">Этапы заказов</h2><p className="mt-1 text-xs text-[var(--garage-text-muted)]">Распределение за {periodLabel.toLocaleLowerCase('ru')}</p></div>
+                        <div className="min-w-0"><h2 className="break-words text-sm font-semibold">Этапы заказов</h2><p className="mt-1 break-words text-xs text-[var(--garage-text-muted)]">Распределение за {periodLabel.toLocaleLowerCase('ru')}</p></div>
                         <BriefcaseBusiness className="text-[var(--garage-text-muted)]" size={16} />
                     </div>
-                    {statuses.some((status) => status.count > 0) ? <div className="p-3">
-                        <BarChart className="w-full" data={statuses.filter((status) => status.count > 0)} xDataKey="name" orientation="horizontal" aspectRatio="1.4 / 1">
+                    {statuses.some((status) => status.count > 0) ? <div className="min-w-0 p-3">
+                        <BarChart className="w-full" data={statuses.filter((status) => status.count > 0)} xDataKey="name" orientation="horizontal" aspectRatio="1.4 / 1" margin={{ left: 80, right: 12 }}>
                             <Grid vertical />
                             <Bar dataKey="count" fill={chartCssVars.lineSecondary} />
                             <BarYAxis maxLabels={10} />
@@ -108,18 +108,18 @@ export default function Index({ period, periodOptions, metrics, trend, statuses,
                 </article>
             </section>
 
-            <section className="mt-4 rounded-[10px] border border-[var(--garage-border)] bg-[var(--garage-surface)]">
+            <section className="mt-4 min-w-0 rounded-[10px] border border-[var(--garage-border)] bg-[var(--garage-surface)]">
                 <div className="flex items-center justify-between border-b border-[var(--garage-border-subtle)] px-4 py-3.5">
-                    <div><h2 className="text-sm font-semibold">Загрузка мастеров</h2><p className="mt-1 text-xs text-[var(--garage-text-muted)]">Активные и завершённые заказы за выбранный период.</p></div>
+                    <div className="min-w-0"><h2 className="break-words text-sm font-semibold">Загрузка мастеров</h2><p className="mt-1 break-words text-xs text-[var(--garage-text-muted)]">Активные и завершённые заказы за выбранный период.</p></div>
                     <UsersRound className="text-[var(--garage-text-muted)]" size={16} />
                 </div>
                 {mechanics.length ? (
-                    <div className="p-3">
+                    <div className="min-w-0 p-3">
                         <div className="mb-3 flex flex-wrap gap-3 text-[10px] text-[var(--garage-text-muted)]">
                             <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-sm bg-[var(--garage-accent)]" />В работе</span>
                             <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-sm bg-[var(--chart-3)]" />Завершено</span>
                         </div>
-                        <BarChart className="w-full" data={mechanics} xDataKey="name" orientation="horizontal" aspectRatio="2 / 1">
+                        <BarChart className="w-full" data={mechanics} xDataKey="name" orientation="horizontal" aspectRatio="2 / 1" margin={{ left: 80, right: 12 }}>
                             <Grid vertical />
                             <Bar dataKey="active_orders" fill={chartCssVars.linePrimary} />
                             <Bar dataKey="completed_orders" fill="var(--chart-3)" />
@@ -136,10 +136,10 @@ export default function Index({ period, periodOptions, metrics, trend, statuses,
 function MetricCard({ label, value, caption, icon: Icon, change, warning }: { label: string; value: string; caption: string; icon: LucideIcon; change?: number | null; warning?: boolean }) {
     const ChangeIcon = change !== undefined && change !== null && change < 0 ? ArrowDownRight : ArrowUpRight;
     return (
-        <article className="rounded-[10px] border border-[var(--garage-border)] bg-[var(--garage-surface)] p-4">
-            <div className="flex items-center justify-between gap-2"><p className="text-xs text-[var(--garage-text-secondary)]">{label}</p><Icon className={warning ? 'text-[var(--garage-warning)]' : 'text-[var(--garage-text-muted)]'} size={15} /></div>
-            <p className="mt-3 truncate text-2xl font-semibold tabular-nums">{value}</p>
-            <p className={`mt-1.5 flex items-center gap-1 text-[10px] ${warning ? 'text-[var(--garage-warning)]' : 'text-[var(--garage-text-muted)]'}`}>{change !== undefined && change !== null && <ChangeIcon className={change > 0 ? 'text-[var(--garage-success)]' : change < 0 ? 'text-[var(--garage-error)]' : 'text-[var(--garage-text-muted)]'} size={12} />}{change === null ? 'Нет данных для сравнения' : caption}</p>
+        <article className="min-w-0 rounded-[10px] border border-[var(--garage-border)] bg-[var(--garage-surface)] p-4">
+            <div className="flex min-w-0 items-center justify-between gap-2"><p className="min-w-0 break-words text-xs text-[var(--garage-text-secondary)]">{label}</p><Icon className={`shrink-0 ${warning ? 'text-[var(--garage-warning)]' : 'text-[var(--garage-text-muted)]'}`} size={15} /></div>
+            <p className="mt-3 max-w-full truncate text-2xl font-semibold tabular-nums">{value}</p>
+            <p className={`mt-1.5 flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5 text-[10px] leading-4 ${warning ? 'text-[var(--garage-warning)]' : 'text-[var(--garage-text-muted)]'}`}>{change !== undefined && change !== null && <ChangeIcon className={`shrink-0 ${change > 0 ? 'text-[var(--garage-success)]' : change < 0 ? 'text-[var(--garage-error)]' : 'text-[var(--garage-text-muted)]'}`} size={12} />}{change === null ? 'Нет данных для сравнения' : caption}</p>
         </article>
     );
 }

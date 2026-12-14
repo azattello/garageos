@@ -18,7 +18,7 @@ class RoleAccessTest extends TestCase
         Subscription::create(['organization_id' => $organization->id, 'plan' => 'business', 'status' => 'active', 'starts_at' => now()->subDay(), 'ends_at' => now()->addMonth(), 'max_users' => 10]);
         $mechanic = User::factory()->create(['organization_id' => $organization->id, 'role' => 'mechanic', 'status' => 'active']);
 
-        $this->actingAs($mechanic)->get('/')->assertRedirect('/orders');
+        $this->actingAs($mechanic)->get('/dashboard')->assertRedirect('/orders');
 
         foreach (['/analytics', '/clients', '/services', '/appointments', '/settings', '/settings/catalog', '/employees', '/finance', '/inventory', '/subscription'] as $path) {
             $this->get($path)->assertForbidden();

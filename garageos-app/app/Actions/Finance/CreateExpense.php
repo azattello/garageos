@@ -11,11 +11,11 @@ use Illuminate\Validation\ValidationException;
 
 class CreateExpense
 {
-    public function handle(User $user, array $data): Expense
+    public function handle(User $user, array $data, ?int $branchId = null): Expense
     {
         abort_unless($user->organization_id && in_array($user->role, ['owner', 'manager'], true), 403);
 
-        return DB::transaction(function () use ($user, $data): Expense {
+        return DB::transaction(function () use ($user, $data, $branchId): Expense {
             $category = ExpenseCategory::where('organization_id', $user->organization_id)
                 ->where('active', true)
                 ->lockForUpdate()
@@ -26,6 +26,7 @@ class CreateExpense
 
             $expense = Expense::create([
                 'organization_id' => $user->organization_id,
+                'branch_id' => $branchId,
                 'category_id' => $category->id,
                 'amount' => $data['amount'],
                 'description' => $data['description'] ?? null,

@@ -24,7 +24,7 @@ class BillingLifecycleTest extends TestCase
         $this->actingAs($owner)->get('/clients')->assertOk();
         $this->actingAs($owner)->post('/subscription/plan-change', ['plan' => 'business'])->assertRedirect('/subscription');
         $changeRequest = SubscriptionChangeRequest::firstOrFail();
-        $this->assertSame(69900, $changeRequest->quoted_amount);
+        $this->assertSame(19900, $changeRequest->quoted_amount);
         $this->assertSame('KZT', $changeRequest->currency);
 
         $this->actingAs($admin)
@@ -41,14 +41,14 @@ class BillingLifecycleTest extends TestCase
         $subscription = $organization->subscription()->firstOrFail()->refresh();
         $this->assertSame('business', $subscription->plan);
         $this->assertSame('active', $subscription->status);
-        $this->assertSame(10, $subscription->max_users);
+        $this->assertSame(0, $subscription->max_users);
         $this->assertTrue($subscription->ends_at->isFuture());
         $this->assertDatabaseHas('saas_payments', [
             'subscription_change_request_id' => $changeRequest->id,
-            'amount' => 69900,
+            'amount' => 19900,
             'status' => 'paid',
         ]);
-        $this->assertDatabaseHas('saas_revenues', ['payment_id' => SaasPayment::firstOrFail()->id, 'amount' => 69900]);
+        $this->assertDatabaseHas('saas_revenues', ['payment_id' => SaasPayment::firstOrFail()->id, 'amount' => 19900]);
         $this->assertSame(1, SaasRevenue::count());
         $this->assertDatabaseHas('activity_logs', ['action' => 'subscription.plan_activated', 'organization_id' => $organization->id]);
         $owner = $owner->fresh();
@@ -68,7 +68,7 @@ class BillingLifecycleTest extends TestCase
         $this->assertSame('expired', $subscription->refresh()->status);
         $this->assertDatabaseHas('activity_logs', ['action' => 'subscription.expired', 'organization_id' => $organization->id]);
         $this->actingAs($owner)->get('/subscription')->assertOk();
-        $this->actingAs($owner)->get('/')->assertRedirect('/subscription');
+        $this->actingAs($owner)->get('/dashboard')->assertRedirect('/subscription');
     }
 
     public function test_start_plan_is_feature_gated_and_business_unlocks_business_features(): void
@@ -76,22 +76,22 @@ class BillingLifecycleTest extends TestCase
         [$organization, $owner] = $this->createOwnerOrganization('active', 'start', null);
         $organization->subscription()->update(['ends_at' => now()->addMonth()]);
 
-        $this->actingAs($owner)->get('/')->assertOk();
+        $this->actingAs($owner)->get('/dashboard')->assertOk();
         $this->actingAs($owner)->get('/inventory')->assertRedirect('/subscription')->assertSessionHas('feature_unavailable', 'inventory');
         $this->actingAs($owner)->post('/inventory/parts', [])->assertRedirect('/subscription');
 
-        $organization->subscription()->update(['plan' => 'business', 'max_users' => 10]);
+        $organization->subscription()->update(['plan' => 'business', 'max_users' => 0]);
         $owner = $owner->fresh();
         $this->actingAs($owner)->get('/inventory')->assertOk();
         $this->actingAs($owner)->get('/finance')->assertOk();
         $this->actingAs($owner)->get('/analytics')->assertOk();
     }
 
-    public function test_downgrade_is_rejected_when_employee_count_exceeds_target_limit(): void
+    public function test_downgrade_is_allowed_with_many_employees_on_unlimited_plans(): void
     {
         [$organization, $owner] = $this->createOwnerOrganization('active', 'business', now()->addMonth());
-        $organization->subscription()->update(['ends_at' => now()->addMonth(), 'max_users' => 10]);
-        User::factory()->count(4)->create(['organization_id' => $organization->id, 'role' => 'mechanic']);
+        $organization->subscription()->update(['ends_at' => now()->addMonth(), 'max_users' => 0]);
+        User::factory()->count(12)->create(['organization_id' => $organization->id, 'role' => 'mechanic']);
 
         $this->actingAs($owner)->post('/subscription/plan-change', ['plan' => 'start'])->assertRedirect('/subscription');
         $changeRequest = SubscriptionChangeRequest::firstOrFail();
@@ -102,16 +102,33 @@ class BillingLifecycleTest extends TestCase
                 'decision' => 'approve',
                 'payment_reference' => 'BANK-REF-2026-002',
             ])
-            ->assertSessionHasErrors('request');
+            ->assertRedirect();
 
-        $this->assertSame('business', $organization->subscription()->firstOrFail()->fresh()->plan);
-        $this->assertSame('pending', $changeRequest->fresh()->status);
+        $this->assertSame('start', $organization->subscription()->firstOrFail()->fresh()->plan);
+        $this->assertSame('approved', $changeRequest->fresh()->status);
+    }
+
+    public function test_downgrade_to_start_is_blocked_while_additional_branches_exist(): void
+    {
+        [$organization, $owner] = $this->createOwnerOrganization('active', 'business', now()->addMonth());
+        $organization->subscription()->update(['ends_at' => now()->addMonth()]);
+        $organization->branches()->create(['name' => 'Дополнительный филиал', 'active' => true, 'is_default' => false]);
+        $admin = User::factory()->create(['organization_id' => null, 'role' => 'platform_admin']);
+
+        $this->actingAs($owner)->post('/subscription/plan-change', ['plan' => 'start'])->assertRedirect('/subscription');
+        $changeRequest = SubscriptionChangeRequest::firstOrFail();
+        $this->actingAs($admin)->post("/admin/subscription-requests/{$changeRequest->id}", [
+            'decision' => 'approve',
+            'payment_reference' => 'BRANCH-DOWNGRADE-REF',
+        ])->assertSessionHasErrors('request');
+
+        $this->assertSame('business', $organization->subscription()->firstOrFail()->refresh()->plan);
     }
 
     public function test_client_portal_accounts_do_not_consume_employee_seats(): void
     {
         [$organization, $owner] = $this->createOwnerOrganization('active', 'business', now()->addMonth());
-        $organization->subscription()->update(['ends_at' => now()->addMonth(), 'max_users' => 10]);
+        $organization->subscription()->update(['ends_at' => now()->addMonth(), 'max_users' => 0]);
         User::factory()->create(['organization_id' => $organization->id, 'role' => 'mechanic']);
         User::factory()->count(5)->create(['organization_id' => $organization->id, 'role' => 'client']);
 
@@ -179,7 +196,7 @@ class BillingLifecycleTest extends TestCase
             'organization_id' => $organization->id,
             'plan' => $plan,
             'status' => $status,
-            'max_users' => $plan === 'business' ? 10 : 3,
+            'max_users' => 0,
             'trial_ends_at' => $trialEndsAt,
             'starts_at' => now(),
         ]);

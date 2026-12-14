@@ -98,6 +98,82 @@ body {
     font-family: var(--font-sans);
 }
 
+:root:not(.dark) {
+  color-scheme: light;
+  --garage-background: #f5f7f2;
+  --garage-surface: #ffffff;
+  --garage-surface-secondary: #eef2e9;
+  --garage-surface-elevated: #e5ebdd;
+  --garage-border: #d3dccb;
+  --garage-border-subtle: #e3e8df;
+  --garage-text: #1b2117;
+  --garage-text-secondary: #46513f;
+  --garage-text-muted: #687363;
+  --garage-accent: #4b7200;
+  --garage-success: #237a35;
+  --garage-warning: #8b5a00;
+  --garage-error: #b42318;
+  --garage-info: #1768a8;
+  --background: #f5f7f2;
+  --foreground: #1b2117;
+  --card: #ffffff;
+  --card-foreground: #1b2117;
+  --popover: #ffffff;
+  --popover-foreground: #1b2117;
+  --primary: #4b7200;
+  --primary-foreground: #ffffff;
+  --secondary: #eef2e9;
+  --secondary-foreground: #1b2117;
+  --muted: #eef2e9;
+  --muted-foreground: #687363;
+  --accent: #e5ebdd;
+  --accent-foreground: #1b2117;
+  --destructive: #b42318;
+  --border: #d3dccb;
+  --input: #d3dccb;
+  --ring: #4b7200;
+  --chart-1: #4b7200;
+  --chart-2: #1768a8;
+  --chart-3: #8b5a00;
+  --chart-4: #237a35;
+  --chart-5: #b42318;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #1b2117;
+  --sidebar-primary: #4b7200;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #eef2e9;
+  --sidebar-accent-foreground: #1b2117;
+  --sidebar-border: #d3dccb;
+  --sidebar-ring: #4b7200;
+  --chart-background: var(--garage-surface);
+  --chart-foreground: var(--garage-text);
+  --chart-foreground-muted: var(--garage-text-muted);
+  --chart-line-primary: var(--garage-accent);
+  --chart-line-secondary: var(--garage-info);
+  --chart-crosshair: var(--garage-text-secondary);
+  --chart-grid: var(--garage-border);
+  --chart-brush-border: var(--chart-grid);
+  --chart-tooltip-background: var(--garage-surface-elevated);
+  --chart-tooltip-foreground: var(--garage-text);
+  --chart-tooltip-muted: var(--garage-text-muted);
+  --chart-marker-background: var(--garage-surface);
+  --chart-marker-border: var(--garage-border);
+  --chart-marker-foreground: var(--garage-text);
+  --chart-marker-badge-background: var(--garage-accent);
+  --chart-marker-badge-foreground: #ffffff;
+  --chart-indicator-color: var(--garage-accent);
+  --chart-indicator-secondary-color: var(--garage-info);
+  --chart-segment-background: rgba(75, 114, 0, 0.1);
+  --chart-segment-line: rgba(75, 114, 0, 0.5);
+  --chart-label: var(--garage-text-muted);
+  --chart-scale-01: #e4eed8;
+  --chart-scale-02: #c6dda9;
+  --chart-scale-03: #a2c875;
+  --chart-scale-04: #79a63e;
+  --chart-scale-05: var(--garage-accent);
+  --chart-scale-pattern-color: var(--garage-surface-elevated);
+}
+
 .garage-sidebar-scroll {
   scrollbar-color: var(--garage-border) transparent;
   scrollbar-gutter: stable;
@@ -188,6 +264,7 @@ body {
 }
 
 .dark {
+  color-scheme: dark;
   --background: #090a0c;
   --foreground: #f4f5f7;
   --chart-1: var(--garage-accent);
@@ -222,6 +299,5 @@ body {
     }
   html {
     @apply font-sans;
-    color-scheme: dark;
     }
 }

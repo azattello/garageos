@@ -74,6 +74,7 @@ class OrderPhotoController extends Controller
 
     public function staff(Request $request, Order $order, OrderPhoto $photo): StreamedResponse
     {
+        $this->ensureCurrentBranch($request, $order);
         abort_unless($photo->order_id === $order->id && $photo->organization_id === $order->organization_id, 404);
         Gate::forUser($request->user())->authorize('view', $order);
 
@@ -94,7 +95,16 @@ class OrderPhotoController extends Controller
 
     private function authorizePhotoManagement(Request $request, Order $order, OrderPhoto $photo): void
     {
+        $this->ensureCurrentBranch($request, $order);
         abort_unless($photo->order_id === $order->id && $photo->organization_id === $order->organization_id, 404);
         Gate::forUser($request->user())->authorize('manageFinances', $order);
+    }
+
+    private function ensureCurrentBranch(Request $request, Order $order): void
+    {
+        abort_unless(
+            (int) $order->branch_id === (int) $request->attributes->get('activeBranch')?->id,
+            404,
+        );
     }
 }

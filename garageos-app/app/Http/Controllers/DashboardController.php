@@ -28,18 +28,19 @@ class DashboardController extends Controller
         abort_unless($user->organization_id && in_array($user->role, ['owner', 'manager'], true), 403);
 
         $organizationId = $user->organization_id;
+        $branchId = (int) request()->attributes->get('activeBranch')->id;
         $organization = $user->organization;
         $today = Carbon::today();
-        $orders = Order::where('organization_id', $organizationId);
-        $revenue = (int) Order::where('organization_id', $organizationId)->sum('paid_total');
+        $orders = Order::where('organization_id', $organizationId)->where('branch_id', $branchId);
+        $revenue = (int) Order::where('organization_id', $organizationId)->where('branch_id', $branchId)->sum('paid_total');
         $activeOrders = (clone $orders)->whereHas('status', fn ($query) => $query->whereIn('slug', ['accepted', 'diagnostics', 'in_progress', 'waiting_parts']))->count();
         $readyOrders = (clone $orders)->whereHas('status', fn ($query) => $query->whereIn('slug', ['ready', 'delivered']))->count();
-        $appointmentsToday = Appointment::where('organization_id', $organizationId)->whereDate('start_at', $today)->count();
+        $appointmentsToday = Appointment::where('organization_id', $organizationId)->where('branch_id', $branchId)->whereDate('start_at', $today)->count();
         $newClients = Client::where('organization_id', $organizationId)->whereDate('created_at', $today)->count();
         $debt = (int) (clone $orders)->sum('balance');
-        $trend = collect(range(6, 0))->map(function (int $days) use ($organizationId) {
+        $trend = collect(range(6, 0))->map(function (int $days) use ($organizationId, $branchId) {
             $date = Carbon::today()->subDays($days);
-            $dayOrders = Order::where('organization_id', $organizationId)->whereDate('created_at', $date);
+            $dayOrders = Order::where('organization_id', $organizationId)->where('branch_id', $branchId)->whereDate('created_at', $date);
             $orderCount = (clone $dayOrders)->count();
             $revenue = (int) (clone $dayOrders)->sum('paid_total');
 
@@ -73,7 +74,7 @@ class DashboardController extends Controller
         return Inertia::render('Dashboard', [
             'metrics' => compact('revenue', 'activeOrders', 'readyOrders', 'appointmentsToday', 'newClients', 'debt'),
             'analytics' => ['period' => '7d', 'trend' => $trend],
-            'schedule' => Appointment::where('organization_id', $organizationId)->whereDate('start_at', $today)->with(['client', 'car', 'service'])->orderBy('start_at')->limit(5)->get(),
+            'schedule' => Appointment::where('organization_id', $organizationId)->where('branch_id', $branchId)->whereDate('start_at', $today)->with(['client', 'car', 'service'])->orderBy('start_at')->limit(5)->get(),
             'onboarding' => $onboarding,
             'subscription' => $organization->subscription,
         ]);

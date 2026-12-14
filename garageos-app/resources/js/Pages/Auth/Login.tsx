@@ -6,7 +6,7 @@ export default function Login() {
         <main className="grid min-h-screen place-items-center bg-[var(--garage-background)] px-5 py-12 text-[var(--garage-text)]">
             <section className="w-full max-w-md rounded-xl border border-[var(--garage-border)] bg-[var(--garage-surface)] p-7 sm:p-9">
                 <div className="mb-8">
-                    <BrandLogo className="h-11 w-11" />
+                    <BrandLogo className="h-12 w-[86px]" />
                     <h1 className="mt-6 text-3xl font-semibold tracking-tight">С возвращением</h1>
                     <p className="mt-3 text-sm leading-6 text-[var(--garage-text-secondary)]">Войдите, чтобы продолжить работу с сервисом.</p>
                 </div>

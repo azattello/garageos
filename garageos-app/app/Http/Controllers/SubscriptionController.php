@@ -15,9 +15,9 @@ use Inertia\Response;
 
 class SubscriptionController extends Controller
 {
-    public function show(PlanCatalog $plans): Response|RedirectResponse
+    public function show(Request $request): Response|RedirectResponse
     {
-        $user = request()->user();
+        $user = $request->user();
         if ($user->isPlatformAdmin()) {
             return to_route('admin.index');
         }
@@ -25,17 +25,17 @@ class SubscriptionController extends Controller
         $organization = $user->organization;
         Gate::forUser($user)->authorize('viewSubscription', $organization);
 
-        return Inertia::render('Subscription/Show', [
-            'subscription' => $organization->subscription,
-            'plans' => array_values($plans->all()),
-            'employeeSeats' => $organization->users()->whereNotIn('role', ['client', 'platform_admin'])->count(),
-            'pendingRequest' => SubscriptionChangeRequest::where('organization_id', $organization->id)->where('status', 'pending')->latest()->first(),
-            'organizationStatus' => $organization->status,
+        return Inertia::render('Subscription/Unavailable', [
             'blockedMessage' => session('organization_blocked'),
             'featureUnavailable' => session('feature_unavailable'),
             'subscriptionExpired' => session('subscription_expired'),
-                        'canManageSubscription' => $user->role === 'owner',
-                        'supportContact' => SaasSetting::query()->whereIn('key', ['support_email', 'support_phone', 'support_url'])->pluck('value', 'key'),
+            'paymentRequired' => session('subscription_payment_required')
+                ?? ($organization->subscription?->status === 'pending_payment'
+                    ? 'Тариф назначен. Доступ откроется после подтверждения оплаты администратором.'
+                    : null),
+            'supportContact' => SaasSetting::query()
+                ->whereIn('key', ['support_email', 'support_phone', 'support_url'])
+                ->pluck('value', 'key'),
         ]);
     }
 

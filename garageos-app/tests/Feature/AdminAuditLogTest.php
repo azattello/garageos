@@ -23,7 +23,7 @@ class AdminAuditLogTest extends TestCase
         ]);
 
         Carbon::setTestNow(now());
-        $this->post('/login', ['email' => 'platform@example.test', 'password' => 'password'])->assertRedirect('/');
+        $this->post('/login', ['email' => 'platform@example.test', 'password' => 'password'])->assertRedirect('/dashboard');
         $this->assertDatabaseHas('activity_logs', ['user_id' => $admin->id, 'action' => 'admin.login']);
         Carbon::setTestNow(now()->addSecond());
         $this->post('/logout')->assertRedirect('/login');

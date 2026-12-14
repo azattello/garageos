@@ -17,6 +17,8 @@ class Subscription extends Model
         'plan',
         'status',
         'max_users',
+        'price_amount',
+        'price_currency',
         'trial_ends_at',
         'starts_at',
         'ends_at',
@@ -48,7 +50,12 @@ class Subscription extends Model
 
     public function hasAvailableSeats(int $additionalUsers = 1): bool
     {
-        $maxUsers = app(PlanCatalog::class)->get($this->plan)['max_users'] ?? (int) ($this->max_users ?? 0);
+        $plan = app(PlanCatalog::class)->get($this->plan);
+        $maxUsers = $plan ? $plan['max_users'] : (int) ($this->max_users ?? 0);
+
+        if ($maxUsers === null) {
+            return true;
+        }
 
         if ($maxUsers <= 0) {
             return false;

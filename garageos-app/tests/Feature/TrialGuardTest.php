@@ -19,9 +19,16 @@ class TrialGuardTest extends TestCase
         Subscription::create(['organization_id' => $organization->id, 'plan' => 'start', 'status' => 'trialing', 'trial_ends_at' => now()->subDay(), 'starts_at' => now()->subDays(15), 'max_users' => 3]);
 
         $this->actingAs($user)->get('/clients')->assertRedirect('/subscription');
+        $this->get('/')->assertOk()->assertInertia(fn ($page) => $page->component('Landing/Index'));
+        $this->get('/dashboard')->assertRedirect('/subscription');
         $this->assertSame('expired', $user->organization->subscription()->firstOrFail()->fresh()->status);
         $this->assertDatabaseHas('activity_logs', ['organization_id' => $organization->id, 'action' => 'subscription.expired']);
-        $this->actingAs($user)->get('/subscription')->assertOk();
+        $this->actingAs($user)->get('/subscription')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Subscription/Unavailable')
+                ->where('subscriptionExpired', 'Пробный период или подписка завершены.')
+                ->missing('plans'));
     }
 
     public function test_blocked_organization_cannot_access_workspace_but_owner_can_see_block_reason(): void
@@ -38,8 +45,7 @@ class TrialGuardTest extends TestCase
         $this->get('/subscription')
             ->assertOk()
             ->assertInertia(fn ($page) => $page
-                ->component('Subscription/Show')
-                ->where('organizationStatus', 'blocked')
+                ->component('Subscription/Unavailable')
                 ->where('blockedMessage', 'Организация заблокирована администратором платформы.'));
     }
 
@@ -61,7 +67,11 @@ class TrialGuardTest extends TestCase
         Subscription::create(['organization_id' => $organization->id, 'plan' => 'start', 'status' => 'trialing', 'trial_ends_at' => now()->subMinute(), 'max_users' => 3]);
 
         $this->actingAs($manager)->get('/clients')->assertRedirect('/subscription');
-        $this->actingAs($manager)->get('/subscription')->assertOk();
+        $this->actingAs($manager)->get('/subscription')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Subscription/Unavailable')
+                ->missing('plans'));
         $this->actingAs($manager)->post('/subscription/plan-change', ['plan' => 'business'])->assertForbidden();
     }
 }

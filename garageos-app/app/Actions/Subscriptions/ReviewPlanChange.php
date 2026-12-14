@@ -49,17 +49,26 @@ class ReviewPlanChange
             }
 
             if ($approve) {
+                if (! in_array('branches', $target['features'] ?? [], true)
+                    && $subscription->organization->branches()->where('is_default', false)->exists()) {
+                    throw ValidationException::withMessages([
+                        'request' => 'Нельзя перейти на тариф без филиалов, пока у организации есть дополнительные филиалы. Обратитесь в поддержку для переноса данных.',
+                    ]);
+                }
+
                 $employeeSeats = $subscription->organization()->withCount([
                     'users' => fn ($query) => $query->whereNotIn('role', ['client', 'platform_admin']),
                 ])->firstOrFail()->users_count;
-                if ($employeeSeats > $target['max_users']) {
+                if ($target['max_users'] !== null && $employeeSeats > $target['max_users']) {
                     throw ValidationException::withMessages(['request' => 'Сначала уменьшите число сотрудников до лимита тарифа.']);
                 }
 
                 $subscription->update([
                     'plan' => $target['key'],
                     'status' => 'active',
-                    'max_users' => $target['max_users'],
+                    'max_users' => $target['max_users'] ?? 0,
+                    'price_amount' => $lockedRequest->quoted_amount,
+                    'price_currency' => $lockedRequest->currency,
                     'trial_ends_at' => null,
                     'starts_at' => now(),
                     'ends_at' => now()->addMonth(),
@@ -87,6 +96,7 @@ class ReviewPlanChange
                     'reference' => $paymentReference,
                     'description' => 'Оплата тарифа '.($target['name'] ?? $lockedRequest->requested_plan),
                     'paid_at' => now(),
+                    'applied_at' => now(),
                     'created_by' => $admin->id,
                 ]);
                 SaasRevenue::create([

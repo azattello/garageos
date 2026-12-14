@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Organization;
+use App\Models\SaasPayment;
 use App\Models\SaasExpense;
 use App\Models\SaasRevenue;
 use App\Models\Subscription;
@@ -19,7 +20,24 @@ class AdminAnalyticsTest extends TestCase
         $admin = User::factory()->create(['organization_id' => null, 'role' => 'platform_admin']);
         $organization = Organization::create(['name' => 'Analytics Garage', 'slug' => 'analytics-garage']);
         User::factory()->create(['organization_id' => $organization->id, 'role' => 'owner']);
-        Subscription::create(['organization_id' => $organization->id, 'plan' => 'start', 'status' => 'active', 'max_users' => 3, 'starts_at' => now()->subDay(), 'ends_at' => now()->addMonth()]);
+        $subscription = Subscription::create([
+            'organization_id' => $organization->id,
+            'plan' => 'start',
+            'status' => 'active',
+            'max_users' => 0,
+            'price_amount' => 12345,
+            'price_currency' => 'KZT',
+            'starts_at' => now()->subDay(),
+            'ends_at' => now()->addMonth(),
+        ]);
+        SaasPayment::create([
+            'organization_id' => $organization->id,
+            'subscription_id' => $subscription->id,
+            'plan' => 'start',
+            'amount' => 12345,
+            'status' => 'paid',
+            'reference' => 'ANALYTICS-REF',
+        ]);
         SaasRevenue::create(['organization_id' => $organization->id, 'category' => 'subscription', 'amount' => 10000, 'currency' => 'KZT', 'received_at' => now()->toDateString()]);
         SaasExpense::create(['category' => 'hosting', 'amount' => 2000, 'currency' => 'KZT', 'expense_date' => now()->toDateString()]);
 
@@ -30,6 +48,7 @@ class AdminAnalyticsTest extends TestCase
                 ->where('metrics.newOrganizations', 1)
                 ->where('metrics.newSubscriptions', 1)
                 ->where('metrics.newUsers', 1)
+                ->where('metrics.mrr', 12345)
                 ->where('metrics.revenue', 10000)
                 ->where('metrics.expenses', 2000)
                 ->where('metrics.net', 8000)

@@ -39,6 +39,9 @@ class AddOrderItem
                 if (! $part) {
                     throw ValidationException::withMessages(['part_id' => 'Запчасть не найдена в текущей организации.']);
                 }
+                if ($part->branch_id !== $order->branch_id) {
+                    throw ValidationException::withMessages(['part_id' => 'Выбранная запчасть находится в другом филиале.']);
+                }
 
                 if (((float) $part->stock - (float) $part->reserved_stock) < $quantity) {
                     throw ValidationException::withMessages(['quantity' => 'На складе недостаточно доступных запчастей.']);

@@ -6,11 +6,12 @@ import {
     CarFront,
     ChartNoAxesCombined,
     CheckCircle2,
+    Clock3,
     ClipboardList,
-    CreditCard,
     LayoutDashboard,
     LogOut,
     Menu,
+    MapPin,
     Package,
     Plus,
     Search,
@@ -21,9 +22,10 @@ import {
     Wrench,
     X,
 } from 'lucide-react';
-import { Form, Link, usePage } from '@inertiajs/react';
+import { Form, Link, router, usePage } from '@inertiajs/react';
 import { useEffect, useMemo, useState, type PropsWithChildren } from 'react';
 import BrandLogo from '../components/BrandLogo';
+import ThemeToggle from '../components/ThemeToggle';
 
 type NavigationItem = { label: string; icon: LucideIcon; href?: string };
 
@@ -31,7 +33,7 @@ const sections: { label: string; items: NavigationItem[] }[] = [
     {
         label: 'Рабочее пространство',
         items: [
-            { label: 'Сегодня', icon: LayoutDashboard, href: '/' },
+            { label: 'Сегодня', icon: LayoutDashboard, href: '/dashboard' },
             { label: 'Заявки', icon: CalendarDays, href: '/appointments' },
             { label: 'Заказы', icon: ClipboardList, href: '/orders' },
             { label: 'Клиенты', icon: Users, href: '/clients' },
@@ -56,7 +58,7 @@ const sections: { label: string; items: NavigationItem[] }[] = [
     {
         label: 'Система',
         items: [
-            { label: 'Тариф и оплата', icon: CreditCard, href: '/subscription' },
+            { label: 'Филиалы', icon: MapPin, href: '/branches' },
             { label: 'Настройки', icon: Settings, href: '/settings' },
         ],
     },
@@ -66,6 +68,8 @@ export default function AppLayout({ children }: PropsWithChildren) {
     const { props } = usePage<any>();
     const user = props.auth?.user;
     const organization = props.auth?.organization;
+    const branches = props.branches ?? [];
+    const activeBranch = props.activeBranch;
     const isPlatformAdmin =
         user?.role === 'platform_admin' && !user?.organization_id;
     const isMechanic = user?.role === 'mechanic';
@@ -77,8 +81,19 @@ export default function AppLayout({ children }: PropsWithChildren) {
     const [profileOpen, setProfileOpen] = useState(false);
     const [searchOpen, setSearchOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
+    const [clockNow, setClockNow] = useState(() => Date.now());
+    const demoExpiresAt = organization?.demo_expires_at;
     const pathname =
         typeof window !== 'undefined' ? window.location.pathname : '/';
+    const demoRemainingMinutes = demoExpiresAt
+        ? Math.max(0, Math.ceil((Date.parse(demoExpiresAt) - clockNow) / 60_000))
+        : null;
+
+    useEffect(() => {
+        if (!demoExpiresAt) return;
+        const timer = window.setInterval(() => setClockNow(Date.now()), 30_000);
+        return () => window.clearInterval(timer);
+    }, [demoExpiresAt]);
 
     useEffect(() => {
         const handleKeyDown = (event: KeyboardEvent) => {
@@ -106,7 +121,7 @@ export default function AppLayout({ children }: PropsWithChildren) {
               ['Уведомления', Bell, '/notifications'],
           ]
         : [
-              ['Сегодня', LayoutDashboard, '/'],
+              ['Сегодня', LayoutDashboard, '/dashboard'],
               ['Заявки', CalendarDays, '/appointments'],
               ['Заказы', ClipboardList, '/orders'],
               ['Клиенты', Users, '/clients'],
@@ -139,8 +154,8 @@ export default function AppLayout({ children }: PropsWithChildren) {
               ...section,
               items: section.items.filter(
                   ({ label }) =>
-                      (label !== 'Настройки' || isOwner) &&
-                      (label !== 'Тариф и оплата' || ['owner', 'manager'].includes(user?.role ?? '')),
+                      (label !== 'Настройки' || isOwner)
+                      && (label !== 'Филиалы' || ['owner', 'manager'].includes(user?.role ?? '')),
               ),
           }));
 
@@ -183,9 +198,7 @@ export default function AppLayout({ children }: PropsWithChildren) {
                 className={`fixed inset-y-0 left-0 z-40 flex w-60 flex-col border-r border-[var(--garage-border)] bg-[var(--garage-surface)] px-3 py-4 transition-transform duration-200 lg:translate-x-0 ${mobileOpen ? 'translate-x-0' : '-translate-x-full'}`}
             >
                 <div className="flex items-center justify-between px-2 pb-5">
-                    <div className="flex items-center gap-2.5">
-                        <BrandLogo compact className="h-11 w-11" />
-                    </div>
+                    <BrandLogo compact className="h-11 w-[78px]" />
                     <button
                         aria-label="Закрыть навигацию"
                         className="text-[var(--garage-text-muted)] lg:hidden"
@@ -206,6 +219,21 @@ export default function AppLayout({ children }: PropsWithChildren) {
                         </span>
                     </span>
                 </div>
+                {branches.length > 0 && activeBranch && (
+                    <label className="mb-5 grid gap-1 px-1 text-[10px] text-[var(--garage-text-muted)]">
+                        Текущий филиал
+                        <select
+                            aria-label="Текущий филиал"
+                            className="h-10 min-w-0 border border-[var(--garage-border)] bg-[var(--garage-surface)] px-2 text-xs text-[var(--garage-text)]"
+                            onChange={(event) => router.post(`/branches/${event.target.value}/active`, {}, { preserveScroll: true })}
+                            value={activeBranch.id}
+                        >
+                            {branches.map((branch: { id: number; name: string }) => (
+                                <option key={branch.id} value={branch.id}>{branch.name}</option>
+                            ))}
+                        </select>
+                    </label>
+                )}
 
                 <nav className="garage-sidebar-scroll flex-1 space-y-5 overflow-y-auto">
                     {isPlatformAdmin && (
@@ -293,7 +321,6 @@ export default function AppLayout({ children }: PropsWithChildren) {
                                 <Form action="/logout" method="post">
                                     <button
                                         className="flex h-9 w-full items-center gap-2 rounded px-2 text-left text-xs text-[var(--garage-error)] hover:bg-[var(--garage-surface-secondary)]"
-                                        onClick={() => setProfileOpen(false)}
                                         type="submit"
                                     >
                                         <LogOut size={14} />
@@ -328,6 +355,7 @@ export default function AppLayout({ children }: PropsWithChildren) {
                     </div>
 
                     <div className="flex items-center gap-2 sm:gap-3">
+                        <ThemeToggle />
                         {canCreateAppointments && (
                             <Link
                                 className="inline-flex items-center gap-2 rounded-md bg-[var(--garage-accent)] px-3 py-2 text-[11px] font-semibold text-[var(--garage-background)] shadow-sm shadow-[rgba(184,255,61,0.15)] transition-opacity hover:opacity-95"
@@ -363,6 +391,23 @@ export default function AppLayout({ children }: PropsWithChildren) {
                 </header>
 
                 <div className="mx-auto max-w-[1600px] p-4 pb-24 sm:p-6 sm:pb-8">
+                    {demoRemainingMinutes !== null && (
+                        <div
+                            aria-live="polite"
+                            className="mb-4 flex flex-col gap-1 border border-[rgba(245,196,81,0.35)] bg-[rgba(245,196,81,0.08)] px-3 py-2.5 text-xs text-[var(--garage-warning)] sm:flex-row sm:items-center sm:gap-2"
+                            role="status"
+                        >
+                            <span className="inline-flex items-center gap-2 font-semibold">
+                                <Clock3 aria-hidden="true" size={15} />
+                                {demoRemainingMinutes > 0
+                                    ? `Демо завершится примерно через ${demoRemainingMinutes} мин.`
+                                    : 'Время демо-сессии истекло.'}
+                            </span>
+                            <span className="leading-5 text-[var(--garage-text-secondary)]">
+                                Данные временной рабочей области будут удалены после завершения демо.
+                            </span>
+                        </div>
+                    )}
                     {props.flash?.success && (
                         <p
                             className="mb-4 flex items-center gap-2 rounded-md border border-[rgba(114,224,106,0.22)] bg-[rgba(114,224,106,0.06)] px-3 py-2 text-xs text-[var(--garage-success)]"

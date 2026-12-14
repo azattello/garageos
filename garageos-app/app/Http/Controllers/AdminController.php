@@ -170,8 +170,10 @@ class AdminController extends Controller
                     'id' => $subscription->id,
                     'plan' => $subscription->plan,
                     'plan_name' => $plans->get($subscription->plan)['name'] ?? $subscription->plan,
-                    'price' => $plans->get($subscription->plan)['price'] ?? null,
-                    'max_users' => $plans->get($subscription->plan)['max_users'] ?? $subscription->max_users,
+                    'price' => $subscription->price_amount ?? ($plans->get($subscription->plan)['price'] ?? null),
+                    'max_users' => $plans->get($subscription->plan)
+                        ? $plans->get($subscription->plan)['max_users']
+                        : $subscription->max_users,
                     'status' => $subscription->status,
                     'starts_at' => $subscription->starts_at,
                     'ends_at' => $subscription->ends_at,
@@ -195,7 +197,7 @@ class AdminController extends Controller
                     'id' => $payment->id, 'amount' => (int) $payment->amount, 'currency' => $payment->currency,
                     'plan' => $plans->get($payment->plan ?? '')['name'] ?? $payment->plan,
                     'method' => $payment->method, 'status' => $payment->status, 'reference' => $payment->reference,
-                    'paid_at' => $payment->paid_at?->toIso8601String(),
+                    'paid_at' => $payment->paid_at?->toIso8601String(), 'applied_at' => $payment->applied_at?->toIso8601String(),
                 ]),
             ],
             'recentActivity' => $recentActivity,

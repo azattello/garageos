@@ -45,7 +45,17 @@ class EnsureActiveSubscription
         );
 
         if (! $hasAccess && ! $request->routeIs('subscription')) {
-            return to_route('subscription')->with('subscription_expired', 'Пробный период или подписка завершены.');
+            if ($subscription?->status === 'pending_payment') {
+                return to_route('subscription')->with('subscription_payment_required', 'Тариф назначен. Доступ откроется после регистрации и подтверждения оплаты администратором.');
+            }
+
+            $message = match ($subscription?->status) {
+                'suspended' => 'Доступ по подписке приостановлен. Обратитесь к администратору платформы.',
+                'cancelled' => 'Подписка отменена. Для восстановления доступа обратитесь к администратору платформы.',
+                default => 'Пробный период или подписка завершены.',
+            };
+
+            return to_route('subscription')->with('subscription_expired', $message);
         }
 
         return $next($request);
